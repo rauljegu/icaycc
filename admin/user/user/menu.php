@@ -19,9 +19,9 @@
                     <li class="nav-item ">
                         <a class="nav-link<?php echo isset($active0) ? $active0 : ''; ?>" href="<?=$lev;?>index.php">Mi perfil</a>
                     </li>
-                    <li class="nav-item ">
-                        <a class="nav-link <?php echo isset($active1) ? $active1 : ''; ?>" href="<?=$lev;?>secciones.php">Secciones</a>
-                    </li>
+                   <!-- <li class="nav-item ">
+                        <a class="nav-link <?php //echo isset($active1) ? $active1 : ''; ?>" href="<?=//$lev;?>secciones.php">Secciones</a>
+                    </li>-->
 					<li class="nav-item ">
                         <a class="nav-link <?php echo isset($active2) ? $active2 : ''; ?>" href="<?=$lev;?>personal.php">Personal</a>
                     </li>
