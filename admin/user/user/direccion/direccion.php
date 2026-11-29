@@ -78,9 +78,9 @@
                             LEFT JOIN cargos c
                                 ON p.cargo = c.id_cargo
                             WHERE p.id_personal NOT IN (
-                                SELECT ps.id_personal
-                                FROM personal_secretarias ps
-                                WHERE ps.id_secretarias = 3
+                                SELECT pd.id_personal
+                                FROM personal_direccion pd
+                                WHERE pd.rol = 'administrativo'
                             )
                             AND p.id_tipo_personal = 2 AND p.activo = 1
                             ORDER BY p.nombre ASC";

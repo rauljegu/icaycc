@@ -1274,4 +1274,970 @@ if (!function_exists('eliminarAdscripcionPersonal')) {
     }
 }
 
+/***FUNCIONES DE SUBAREA****/
 
+if (!function_exists('agregarPersonalUnidad')) {
+    function agregarPersonalUnidad(): void
+    {
+        // Parámetros recibidos por GET
+        $idUnidad  = filter_input(INPUT_GET, 'uni', FILTER_VALIDATE_INT);
+        $idSubarea = filter_input(INPUT_GET, 'sa', FILTER_VALIDATE_INT);
+        $rolParam  = filter_input(INPUT_GET, 'in', FILTER_VALIDATE_INT);
+        $tipoPersonal = filter_input(INPUT_GET, 'tp', FILTER_VALIDATE_INT);
+
+        // Personas seleccionadas por POST
+        $personal = $_POST['personal'] ?? [];
+
+        // Validar parámetros
+        if (
+            !$idUnidad || $idUnidad <= 0 ||
+            $idSubarea === false || $idSubarea === null || $idSubarea < 0 ||
+            !in_array($rolParam, [2, 3], true) ||
+            !in_array($tipoPersonal, [1, 2], true)
+        ) {
+            mostrarNotificacion('Los parámetros de la adscripción no son válidos.', 'error');
+            return;
+        }
+
+        // Validar rol
+        $roles = [
+            2 => 'integrante',
+            3 => 'administrativo'
+        ];
+
+        $rol = $roles[$rolParam];
+
+        // Validar selección
+        if (!is_array($personal) || empty($personal)) {
+            mostrarNotificacion('Selecciona al menos una persona.', 'warning');
+            return;
+        }
+
+        // Obtener conexión
+        $conn = obtenerConexionPersonal();
+
+        if (!$conn instanceof mysqli) {
+            mostrarNotificacion('No se pudo establecer la conexión con la base de datos.', 'error');
+            return;
+        }
+
+        // Normalizar y eliminar IDs repetidos
+        $personal = array_unique(
+            array_filter(
+                array_map('intval', $personal),
+                fn($id) => $id > 0
+            )
+        );
+
+        if (empty($personal)) {
+            mostrarNotificacion('No se recibieron identificadores válidos.', 'warning');
+            return;
+        }
+
+        $insertados = 0;
+        $duplicados = 0;
+        $noValidos = 0;
+
+        try {
+            $conn->begin_transaction();
+
+            // Verificar tipo de personal
+            $stmtTipo = $conn->prepare("
+                SELECT id_tipo_personal
+                FROM personal
+                WHERE id_personal = ?
+                LIMIT 1
+            ");
+
+            // Verificar si ya existe la adscripción
+            $stmtExiste = $conn->prepare("
+                SELECT id
+                FROM personal_unidades
+                WHERE id_unidades = ?
+                  AND id_subarea = ?
+                  AND id_personal = ?
+                LIMIT 1
+            ");
+
+            // Insertar adscripción
+            $stmtInsertar = $conn->prepare("
+                INSERT INTO personal_unidades
+                    (id_unidades, id_subarea, id_personal, rol)
+                VALUES (?, ?, ?, ?)
+            ");
+
+            foreach ($personal as $idPersonal) {
+
+                // Comprobar que existe y corresponde al tipo indicado
+                $stmtTipo->bind_param('i', $idPersonal);
+                $stmtTipo->execute();
+                $stmtTipo->bind_result($tipoEncontrado);
+
+                $existePersonal = $stmtTipo->fetch();
+                $stmtTipo->free_result();
+
+                if (!$existePersonal || (int)$tipoEncontrado !== $tipoPersonal) {
+                    $noValidos++;
+                    continue;
+                }
+
+                // Comprobar adscripción duplicada
+                $stmtExiste->bind_param(
+                    'iii',
+                    $idUnidad,
+                    $idSubarea,
+                    $idPersonal
+                );
+
+                $stmtExiste->execute();
+                $stmtExiste->bind_result($idRelacion);
+
+                $yaExiste = $stmtExiste->fetch();
+                $stmtExiste->free_result();
+
+                if ($yaExiste) {
+                    $duplicados++;
+                    continue;
+                }
+
+                // Insertar
+                $stmtInsertar->bind_param(
+                    'iiis',
+                    $idUnidad,
+                    $idSubarea,
+                    $idPersonal,
+                    $rol
+                );
+
+                $stmtInsertar->execute();
+
+                if ($stmtInsertar->affected_rows === 1) {
+                    $insertados++;
+                }
+            }
+
+            $stmtTipo->close();
+            $stmtExiste->close();
+            $stmtInsertar->close();
+
+            $conn->commit();
+
+            // Resultado
+            $mensaje = "Personas agregadas: $insertados.";
+
+            if ($duplicados > 0) {
+                $mensaje .= " Adscripciones duplicadas: $duplicados.";
+            }
+
+            if ($noValidos > 0) {
+                $mensaje .= " Personas no válidas para este tipo: $noValidos.";
+            }
+
+            mostrarNotificacion(
+                $mensaje,
+                $insertados > 0 ? 'success' : 'warning',
+                5000,
+                true
+            );
+
+        } catch (Throwable $e) {
+
+            $conn->rollback();
+
+            error_log('Error en agregarPersonalUnidad(): ' . $e->getMessage());
+
+            mostrarNotificacion(
+                'Ocurrió un error al registrar las adscripciones.',
+                'error'
+            );
+        }
+    }
+}
+
+
+if (!function_exists('agregarPersonalSecSub')) {
+    function agregarPersonalSecSub(): void
+    {
+        // Parámetros recibidos por GET
+        $idSecretaria = filter_input(INPUT_GET, 'sec', FILTER_VALIDATE_INT);
+        $idSubarea = filter_input(INPUT_GET, 'sa', FILTER_VALIDATE_INT);
+        $idDepSubarea = filter_input(INPUT_GET, 'dep', FILTER_VALIDATE_INT);
+        $rolParam = filter_input(INPUT_GET, 'in', FILTER_VALIDATE_INT);
+        $tipoPersonal = filter_input(INPUT_GET, 'tp', FILTER_VALIDATE_INT);
+
+        // Personas seleccionadas por POST
+        $personal = $_POST['personal'] ?? [];
+
+        // Validar parámetros
+        if (
+            !$idSecretaria || $idSecretaria <= 0 ||
+            $idSubarea === false || $idSubarea === null || $idSubarea < 0 ||
+            $idDepSubarea === false || $idDepSubarea === null || $idDepSubarea < 0 ||
+            !in_array($rolParam, [1, 2, 3], true) ||
+            !in_array($tipoPersonal, [1, 2], true)
+        ) {
+            mostrarNotificacion(
+                'Los parámetros de la adscripción no son válidos.',
+                'error'
+            );
+            return;
+        }
+
+        // Correspondencia de roles
+        $roles = [
+            1 => 'responsable',
+            2 => 'integrante',
+            3 => 'administrativo'
+        ];
+
+        $rol = $roles[$rolParam];
+
+        // Validar selección
+        if (!is_array($personal) || empty($personal)) {
+            mostrarNotificacion(
+                'Selecciona al menos una persona.',
+                'warning'
+            );
+            return;
+        }
+
+        // Obtener conexión
+        $conn = obtenerConexionPersonal();
+
+        if (!$conn instanceof mysqli) {
+            mostrarNotificacion(
+                'No se pudo establecer la conexión con la base de datos.',
+                'error'
+            );
+            return;
+        }
+
+        // Normalizar IDs y eliminar duplicados
+        $personal = array_unique(
+            array_filter(
+                array_map('intval', $personal),
+                fn($id) => $id > 0
+            )
+        );
+
+        if (empty($personal)) {
+            mostrarNotificacion(
+                'No se recibieron identificadores válidos.',
+                'warning'
+            );
+            return;
+        }
+
+        $insertados = 0;
+        $duplicados = 0;
+        $noValidos = 0;
+
+        try {
+            $conn->begin_transaction();
+
+            // Verificar tipo de personal
+            $stmtTipo = $conn->prepare("
+                SELECT id_tipo_personal
+                FROM personal
+                WHERE id_personal = ?
+                LIMIT 1
+            ");
+
+            // Verificar si ya existe la adscripción
+            $stmtExiste = $conn->prepare("
+                SELECT id_personal_secretarias
+                FROM personal_secretarias
+                WHERE id_secretarias = ?
+                  AND id_subarea = ?
+                  AND id_dep_subarea = ?
+                  AND id_personal = ?
+                LIMIT 1
+            ");
+
+            // Insertar adscripción
+            $stmtInsertar = $conn->prepare("
+                INSERT INTO personal_secretarias
+                    (id_secretarias, id_subarea, id_dep_subarea, id_personal, rol)
+                VALUES (?, ?, ?, ?, ?)
+            ");
+
+            foreach ($personal as $idPersonal) {
+
+                // Verificar que la persona exista y corresponda al tipo
+                $tipoEncontrado = null;
+
+                $stmtTipo->bind_param('i', $idPersonal);
+                $stmtTipo->execute();
+                $stmtTipo->bind_result($tipoEncontrado);
+
+                $existePersonal = $stmtTipo->fetch();
+                $stmtTipo->free_result();
+
+                if (
+                    !$existePersonal ||
+                    (int)$tipoEncontrado !== $tipoPersonal
+                ) {
+                    $noValidos++;
+                    continue;
+                }
+
+                // Comprobar adscripción duplicada
+                $stmtExiste->bind_param(
+                    'iiii',
+                    $idSecretaria,
+                    $idSubarea,
+                    $idDepSubarea,
+                    $idPersonal
+                );
+
+                $stmtExiste->execute();
+                $stmtExiste->bind_result($idRelacion);
+
+                $yaExiste = $stmtExiste->fetch();
+                $stmtExiste->free_result();
+
+                if ($yaExiste) {
+                    $duplicados++;
+                    continue;
+                }
+
+                // Insertar adscripción
+                $stmtInsertar->bind_param(
+                    'iiiis',
+                    $idSecretaria,
+                    $idSubarea,
+                    $idDepSubarea,
+                    $idPersonal,
+                    $rol
+                );
+
+                $stmtInsertar->execute();
+
+                if ($stmtInsertar->affected_rows === 1) {
+                    $insertados++;
+                }
+            }
+
+            $stmtTipo->close();
+            $stmtExiste->close();
+            $stmtInsertar->close();
+
+            $conn->commit();
+
+            // Construir mensaje
+            $mensaje = "Personas agregadas: $insertados.";
+
+            if ($duplicados > 0) {
+                $mensaje .= " Adscripciones duplicadas: $duplicados.";
+            }
+
+            if ($noValidos > 0) {
+                $mensaje .= " Personas no válidas para este tipo: $noValidos.";
+            }
+
+            mostrarNotificacion(
+                $mensaje,
+                $insertados > 0 ? 'success' : 'warning',
+                5000,
+                true
+            );
+
+        } catch (Throwable $e) {
+
+            $conn->rollback();
+
+            error_log(
+                'Error en agregarPersonalSecSub(): ' . $e->getMessage()
+            );
+
+            mostrarNotificacion(
+                'Ocurrió un error al registrar las adscripciones.',
+                'error'
+            );
+        }
+    }
+}
+/******FUNCIONES PARA RESPONSABLES ---*****/
+
+if (!function_exists('actualizarResponsableArea')) {
+    function actualizarResponsableArea(): void
+    {
+        // ==========================================
+        // 1. RECIBIR PARÁMETROS
+        // ==========================================
+
+        $area = filter_input(INPUT_GET, 'area', FILTER_VALIDATE_INT);
+
+        $idPersonal = filter_input(
+            INPUT_POST,
+            'personal',
+            FILTER_VALIDATE_INT
+        );
+
+        if (
+            !$area ||
+            !in_array($area, [1, 2, 3, 4, 5], true) ||
+            !$idPersonal ||
+            $idPersonal <= 0
+        ) {
+            mostrarNotificacion(
+                'Los parámetros de asignación no son válidos.',
+                'error'
+            );
+            return;
+        }
+
+        // Dirección siempre corresponde al registro 1
+        if ($area === 1) {
+            $idArea = 1;
+        } else {
+            $idArea = filter_input(
+                INPUT_GET,
+                'sa',
+                FILTER_VALIDATE_INT
+            );
+
+            if (!$idArea || $idArea <= 0) {
+                mostrarNotificacion(
+                    'No se recibió un identificador de área válido.',
+                    'error'
+                );
+                return;
+            }
+        }
+
+        // ==========================================
+        // 2. CONFIGURACIÓN DE TABLAS
+        // ==========================================
+
+        $configuracion = [
+
+            // DIRECCIÓN
+            1 => [
+                'tabla_area' => 'direccion',
+                'pk_area' => 'id_direccion',
+                'tabla_personal' => 'personal_direccion',
+                'pk_personal' => 'id_direccion',
+                'fk_area' => 'id_organigrama',
+                'fk_personal' => 'id_personal',
+                'insert' => "
+                    INSERT INTO personal_direccion
+                        (id_organigrama, id_personal, rol)
+                    VALUES (?, ?, 'responsable')
+                ",
+                'orden' => 'ap'
+            ],
+
+            // SECRETARÍAS
+            2 => [
+                'tabla_area' => 'secretarias',
+                'pk_area' => 'id_secretarias',
+                'tabla_personal' => 'personal_secretarias',
+                'pk_personal' => 'id_personal_secretarias',
+                'fk_area' => 'id_secretarias',
+                'fk_personal' => 'id_personal',
+                'insert' => "
+                    INSERT INTO personal_secretarias
+                        (id_secretarias, id_subarea, id_dep_subarea,
+                         id_personal, rol)
+                    VALUES (?, 0, 0, ?, 'responsable')
+                ",
+                'orden' => 'ap'
+            ],
+
+            // UNIDADES DE APOYO
+            3 => [
+                'tabla_area' => 'unidades',
+                'pk_area' => 'id_unidades',
+                'tabla_personal' => 'personal_unidades',
+                'pk_personal' => 'id',
+                'fk_area' => 'id_unidades',
+                'fk_personal' => 'id_personal',
+                'insert' => "
+                    INSERT INTO personal_unidades
+                        (id_unidades, id_subarea, id_personal, rol)
+                    VALUES (?, 0, ?, 'responsable')
+                ",
+                'orden' => 'ap'
+            ],
+
+            // DEPARTAMENTOS
+            4 => [
+                'tabla_area' => 'departamentos',
+                'pk_area' => 'id_departamento',
+                'tabla_personal' => 'investigador_departamento',
+                'pk_personal' => 'id',
+                'fk_area' => 'id_departamento',
+                'fk_personal' => 'id_investigador',
+                'insert' => "
+                    INSERT INTO investigador_departamento
+                        (id_investigador, id_departamento, rol)
+                    VALUES (?, ?, 'responsable')
+                ",
+                'orden' => 'pa'
+            ],
+
+            // GRUPOS
+            5 => [
+                'tabla_area' => 'grupos',
+                'pk_area' => 'id_grupo',
+                'tabla_personal' => 'investigador_grupo',
+                'pk_personal' => 'id',
+                'fk_area' => 'id_grupo',
+                'fk_personal' => 'id_investigador',
+                'insert' => "
+                    INSERT INTO investigador_grupo
+                        (id_investigador, id_grupo, rol)
+                    VALUES (?, ?, 'responsable')
+                ",
+                'orden' => 'pa'
+            ]
+        ];
+
+        $cfg = $configuracion[$area];
+
+        $conn = obtenerConexionPersonal();
+
+        if (!$conn instanceof mysqli) {
+            mostrarNotificacion(
+                'No se pudo establecer la conexión con la base de datos.',
+                'error'
+            );
+            return;
+        }
+
+        try {
+
+            $conn->begin_transaction();
+
+            // ==========================================
+            // 3. VERIFICAR QUE EXISTA LA PERSONA
+            // ==========================================
+
+            $stmt = $conn->prepare("
+                SELECT id_personal
+                FROM personal
+                WHERE id_personal = ?
+                LIMIT 1
+            ");
+
+            $stmt->bind_param('i', $idPersonal);
+            $stmt->execute();
+            $stmt->bind_result($idEncontrado);
+
+            $personaExiste = $stmt->fetch();
+
+            $stmt->close();
+
+            if (!$personaExiste) {
+                throw new Exception(
+                    'La persona seleccionada no existe.'
+                );
+            }
+
+            // ==========================================
+            // 4. VERIFICAR QUE EL ÁREA NO TENGA RESPONSABLE
+            // ==========================================
+
+            $sqlArea = "
+                SELECT responsable
+                FROM {$cfg['tabla_area']}
+                WHERE {$cfg['pk_area']} = ?
+                FOR UPDATE
+            ";
+
+            $stmtArea = $conn->prepare($sqlArea);
+
+            $stmtArea->bind_param('i', $idArea);
+            $stmtArea->execute();
+            $stmtArea->bind_result($responsableActual);
+
+            $areaExiste = $stmtArea->fetch();
+
+            $stmtArea->close();
+
+            if (!$areaExiste) {
+                throw new Exception(
+                    'El área seleccionada no existe.'
+                );
+            }
+
+            if ($responsableActual !== null) {
+                throw new Exception(
+                    'Esta área ya tiene un responsable asignado.'
+                );
+            }
+
+            // ==========================================
+            // 5. ACTUALIZAR RESPONSABLE EN TABLA DE ÁREA
+            // ==========================================
+
+            $sqlActualizar = "
+                UPDATE {$cfg['tabla_area']}
+                SET responsable = ?
+                WHERE {$cfg['pk_area']} = ?
+                  AND responsable IS NULL
+            ";
+
+            $stmtActualizar = $conn->prepare($sqlActualizar);
+
+            $stmtActualizar->bind_param(
+                'ii',
+                $idPersonal,
+                $idArea
+            );
+
+            $stmtActualizar->execute();
+
+            if ($stmtActualizar->affected_rows !== 1) {
+                throw new Exception(
+                    'No fue posible asignar el responsable al área.'
+                );
+            }
+
+            $stmtActualizar->close();
+
+            // ==========================================
+            // 6. BUSCAR RELACIÓN EXISTENTE
+            // ==========================================
+
+            $sqlBuscar = "
+                SELECT {$cfg['pk_personal']}
+                FROM {$cfg['tabla_personal']}
+                WHERE {$cfg['fk_area']} = ?
+                  AND {$cfg['fk_personal']} = ?
+                ORDER BY {$cfg['pk_personal']}
+                LIMIT 1
+                FOR UPDATE
+            ";
+
+            $stmtBuscar = $conn->prepare($sqlBuscar);
+
+            $stmtBuscar->bind_param(
+                'ii',
+                $idArea,
+                $idPersonal
+            );
+
+            $stmtBuscar->execute();
+            $stmtBuscar->bind_result($idRelacion);
+
+            $relacionExiste = $stmtBuscar->fetch();
+
+            $stmtBuscar->close();
+
+            // ==========================================
+            // 7. ACTUALIZAR O INSERTAR RELACIÓN
+            // ==========================================
+
+            if ($relacionExiste) {
+
+                // Ya existe: actualizar rol
+                $sqlRol = "
+                    UPDATE {$cfg['tabla_personal']}
+                    SET rol = 'responsable'
+                    WHERE {$cfg['pk_personal']} = ?
+                ";
+
+                $stmtRol = $conn->prepare($sqlRol);
+
+                $stmtRol->bind_param('i', $idRelacion);
+                $stmtRol->execute();
+                $stmtRol->close();
+
+            } else {
+
+                // No existe: insertar relación
+                $stmtInsertar = $conn->prepare($cfg['insert']);
+
+                if ($cfg['orden'] === 'ap') {
+                    $stmtInsertar->bind_param(
+                        'ii',
+                        $idArea,
+                        $idPersonal
+                    );
+                } else {
+                    $stmtInsertar->bind_param(
+                        'ii',
+                        $idPersonal,
+                        $idArea
+                    );
+                }
+
+                $stmtInsertar->execute();
+                $stmtInsertar->close();
+            }
+
+            // ==========================================
+            // 8. CONFIRMAR TRANSACCIÓN
+            // ==========================================
+
+            $conn->commit();
+
+            mostrarNotificacion(
+                'El responsable se asignó correctamente.',
+                'success',
+                5000,
+                true
+            );
+
+        } catch (Throwable $e) {
+
+            $conn->rollback();
+
+            error_log(
+                'Error en actualizarResponsableArea(): ' .
+                $e->getMessage()
+            );
+
+            mostrarNotificacion(
+                $e instanceof mysqli_sql_exception
+                    ? 'Ocurrió un error al guardar la asignación.'
+                    : $e->getMessage(),
+                'error'
+            );
+        }
+    }
+}
+
+
+if (!function_exists('eliminarResponsableArea')) {
+    function eliminarResponsableArea(): void
+    {
+        // ==========================================
+        // 1. RECIBIR PARÁMETROS
+        // ==========================================
+
+        $area = filter_input(INPUT_GET, 'area', FILTER_VALIDATE_INT);
+        $idpd = filter_input(INPUT_GET, 'idpd', FILTER_VALIDATE_INT);
+        $idArea = filter_input(INPUT_GET, 'idd', FILTER_VALIDATE_INT);
+        $idResponsable = filter_input(INPUT_GET, 'resp', FILTER_VALIDATE_INT);
+
+        if (
+            !$area ||
+            !in_array($area, [1, 2, 3, 4, 5], true) ||
+            !$idpd || $idpd <= 0 ||
+            !$idArea || $idArea <= 0 ||
+            !$idResponsable || $idResponsable <= 0
+        ) {
+            mostrarNotificacion(
+                'Los parámetros para eliminar al responsable no son válidos.',
+                'error'
+            );
+            return;
+        }
+
+        // ==========================================
+        // 2. CONFIGURACIÓN DE TABLAS
+        // ==========================================
+
+       $configuracion = [
+
+			// DIRECCIÓN: eliminar relación
+			1 => [
+				'tabla_area' => 'direccion',
+				'pk_area' => 'id_direccion',
+				'tabla_personal' => 'personal_direccion',
+				'pk_personal' => 'id_direccion',
+				'fk_area' => 'id_organigrama',
+				'fk_personal' => 'id_personal',
+				'accion' => 'eliminar'
+			],
+
+			// SECRETARÍAS: eliminar relación
+			2 => [
+				'tabla_area' => 'secretarias',
+				'pk_area' => 'id_secretarias',
+				'tabla_personal' => 'personal_secretarias',
+				'pk_personal' => 'id_personal_secretarias',
+				'fk_area' => 'id_secretarias',
+				'fk_personal' => 'id_personal',
+				'accion' => 'eliminar'
+			],
+
+			// UNIDADES: conservar relación
+			3 => [
+				'tabla_area' => 'unidades',
+				'pk_area' => 'id_unidades',
+				'tabla_personal' => 'personal_unidades',
+				'pk_personal' => 'id',
+				'fk_area' => 'id_unidades',
+				'fk_personal' => 'id_personal',
+				'accion' => 'actualizar'
+			],
+
+			// DEPARTAMENTOS: conservar relación
+			4 => [
+				'tabla_area' => 'departamentos',
+				'pk_area' => 'id_departamento',
+				'tabla_personal' => 'investigador_departamento',
+				'pk_personal' => 'id',
+				'fk_area' => 'id_departamento',
+				'fk_personal' => 'id_investigador',
+				'accion' => 'actualizar'
+			],
+
+			// GRUPOS: conservar relación
+			5 => [
+				'tabla_area' => 'grupos',
+				'pk_area' => 'id_grupo',
+				'tabla_personal' => 'investigador_grupo',
+				'pk_personal' => 'id',
+				'fk_area' => 'id_grupo',
+				'fk_personal' => 'id_investigador',
+				'accion' => 'actualizar'
+			]
+		];
+
+        $cfg = $configuracion[$area];
+
+        $conn = obtenerConexionPersonal();
+
+        if (!$conn instanceof mysqli) {
+            mostrarNotificacion(
+                'No se pudo establecer la conexión con la base de datos.',
+                'error'
+            );
+            return;
+        }
+
+        try {
+
+            $conn->begin_transaction();
+
+            // ==========================================
+            // 3. VERIFICAR QUE EXISTA LA PERSONA
+            // ==========================================
+
+            $stmtPersona = $conn->prepare("
+                SELECT id_personal
+                FROM personal
+                WHERE id_personal = ?
+                LIMIT 1
+            ");
+
+            $stmtPersona->bind_param('i', $idResponsable);
+            $stmtPersona->execute();
+            $stmtPersona->bind_result($idEncontrado);
+
+            $personaExiste = $stmtPersona->fetch();
+
+            $stmtPersona->close();
+
+            if (!$personaExiste) {
+                throw new Exception(
+                    'La persona indicada no existe en el directorio.'
+                );
+            }
+
+			// ==========================================
+			// 4. ELIMINAR O ACTUALIZAR RELACIÓN
+			// ==========================================
+
+			if ($cfg['accion'] === 'eliminar') {
+
+				// Dirección y secretarías:
+				// eliminar completamente el registro de personal
+
+				$sqlPersonal = "
+					DELETE FROM {$cfg['tabla_personal']}
+					WHERE {$cfg['pk_personal']} = ?
+					  AND {$cfg['fk_area']} = ?
+					  AND {$cfg['fk_personal']} = ?
+					  AND rol = 'responsable'
+				";
+
+			} else {
+
+				// Unidades, departamentos y grupos:
+				// conservar adscripción y cambiar el rol
+
+				$sqlPersonal = "
+					UPDATE {$cfg['tabla_personal']}
+					SET rol = 'integrante'
+					WHERE {$cfg['pk_personal']} = ?
+					  AND {$cfg['fk_area']} = ?
+					  AND {$cfg['fk_personal']} = ?
+					  AND rol = 'responsable'
+				";
+			}
+
+			$stmtPersonal = $conn->prepare($sqlPersonal);
+
+			$stmtPersonal->bind_param(
+				'iii',
+				$idpd,
+				$idArea,
+				$idResponsable
+			);
+
+			$stmtPersonal->execute();
+
+			if ($stmtPersonal->affected_rows !== 1) {
+				throw new Exception(
+					'La relación de personal no corresponde al responsable indicado.'
+				);
+			}
+
+			$stmtPersonal->close();
+
+            // ==========================================
+            // 5. LIBERAR RESPONSABLE EN TABLA DE ÁREA
+            // ==========================================
+
+            $sqlArea = "
+                UPDATE {$cfg['tabla_area']}
+                SET responsable = NULL
+                WHERE {$cfg['pk_area']} = ?
+                  AND responsable = ?
+            ";
+
+            $stmtArea = $conn->prepare($sqlArea);
+
+            $stmtArea->bind_param(
+                'ii',
+                $idArea,
+                $idResponsable
+            );
+
+            $stmtArea->execute();
+
+            if ($stmtArea->affected_rows !== 1) {
+                throw new Exception(
+                    'El responsable registrado en el área no coincide con la persona indicada.'
+                );
+            }
+
+            $stmtArea->close();
+
+            // ==========================================
+            // 6. CONFIRMAR TRANSACCIÓN
+            // ==========================================
+
+            $conn->commit();
+
+            mostrarNotificacion(
+                'El responsable fue retirado correctamente.',
+                'success',
+                5000,
+                true
+            );
+
+        } catch (Throwable $e) {
+
+            $conn->rollback();
+
+            error_log(
+                'Error en eliminarResponsableArea(): ' .
+                $e->getMessage()
+            );
+
+            mostrarNotificacion(
+                $e instanceof mysqli_sql_exception
+                    ? 'Ocurrió un error al eliminar al responsable.'
+                    : $e->getMessage(),
+                'error'
+            );
+        }
+    }
+}

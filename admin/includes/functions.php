@@ -47,7 +47,7 @@ class Login {
 			header("location: includes/checkuser.php"); // Check user session and role
 		}
 	}
-	public function SessionCheck() {
+	/*public function SessionCheck() {
 		global $conn;
 		if (!isset($_SESSION['login'])) {
     return;
@@ -77,8 +77,71 @@ class Login {
 
 		} else { session_destroy();}
 
-	}
-	public function UserType() {
+	}*/
+	
+public function SessionCheck() {
+
+    global $conn;
+
+    if (!isset($_SESSION['login'])) {
+        return false;
+    }
+
+    $user_check = $_SESSION['login'];
+
+    $query = "
+        SELECT
+            p.id_personal,
+            u.correo,
+            u.role,
+            u.activo,
+            u.name
+        FROM users u
+        LEFT JOIN personal p
+            ON u.correo = p.correo
+        WHERE u.login = ?
+        LIMIT 1
+    ";
+
+    $stmt = $conn->prepare($query);
+
+    if (!$stmt) {
+        error_log("Error SQL: " . $conn->error);
+        return false;
+    }
+
+    $stmt->bind_param("s", $user_check);
+    $stmt->execute();
+
+    $stmt->bind_result(
+        $id_personal,
+        $correo,
+        $role,
+        $activo,
+        $name
+    );
+
+    if ($stmt->fetch()) {
+
+        $_SESSION["id"] = $id_personal;
+        $_SESSION["name"] = !empty($name) ? $name : $user_check;
+        $_SESSION["mail"] = $correo;
+        $_SESSION["role"] = (int)$role;
+
+        $stmt->close();
+
+        return true;
+    }
+
+    $stmt->close();
+
+    session_unset();
+    session_destroy();
+
+    return false;
+}
+
+/*	public function UserType() {
 		//if user role is 1, redirect to admin page
 		if ($_SESSION["role"] === intval(0)) {
 			//  header("Location:../user/superuser/");
@@ -95,7 +158,48 @@ class Login {
 
 
 
-	}
+	}*/
+
+public function UserType() {
+
+    if (!isset($_SESSION["role"])) {
+        header("Location: ../index.php");
+        exit;
+    }
+
+    $role = (int)$_SESSION["role"];
+
+    // Usuario normal
+    if ($role === 0) {
+
+        header("Location: ../user/user/index.php?response=" .
+            urlencode(json_encode([
+                "status" => "success",
+                "message" => "Bienvenido"
+            ])));
+
+        exit;
+    }
+
+    // Administrador del sistema
+    if ($role === 1) {
+
+        header("Location: ../user/admin/index.php?response=" .
+            urlencode(json_encode([
+                "status" => "success",
+                "message" => "Bienvenido"
+            ])));
+
+        exit;
+    }
+
+    // Rol no reconocido
+    session_unset();
+    session_destroy();
+
+    header("Location: ../index.php");
+    exit;
+}
 
 }
 class UserFunctions{

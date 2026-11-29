@@ -102,7 +102,7 @@ $unidad = $stmt->fetch(PDO::FETCH_ASSOC);
 
 								<div class="card-body card-text">
 									<div style="white-space: pre-line;">
-										<?= htmlspecialchars($unidad['descripcion']); ?>
+										<?= htmlspecialchars($unidad['descripcion']??''); ?>
 									   <h1> <?= htmlspecialchars($unidad['nombre']); ?></h1>
 									   <p>Responsable: <?= htmlspecialchars($unidad['grado_academico'].' '.$unidad['responsable_nombre']); ?></p>
 									   <p> Teléfono: <?= htmlspecialchars($unidad['telefono']); ?></p>

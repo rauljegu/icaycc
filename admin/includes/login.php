@@ -16,9 +16,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // Si ya existe una sesión, verificar usuario y rol
 if (isset($_SESSION['login'])) {
-    $login->SessionCheck();
-    $login->UserType();
-	$_SESSION["role"];
+
+    if ($login->SessionCheck()) {
+        $login->UserType();
+    }
 }
 ?>
 

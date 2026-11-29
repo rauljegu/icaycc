@@ -275,7 +275,7 @@ require_once __DIR__ . '/agenda_admin.php';
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Perfil de usuario">
 	<meta name="author" content="RdJG">
-    <title>Secciones</title>
+    <title><?= $name1 = ucfirst(substr($name, 0, -4));?></title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
     <!-- Bootstrap 5 -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -347,10 +347,10 @@ require_once __DIR__ . '/agenda_admin.php';
 													
 										
 												?>
-												<tr class="<?php echo $rowClass; ?>">
+												<tr class="<?php //echo $rowClass; ?>">
 													<td><?php echo htmlspecialchars($nombre."/".$nombrec); ?></td>
 													<td><?php echo htmlspecialchars($correo); ?></td>
-													<td><?php echo htmlspecialchars($grado_academico); ?></td>
+													<td><?php echo htmlspecialchars($grado_academico ?? ""); ?></td>
 													<td>
 														
 														<a class='btn btn-info' href='editar_personal.php?id=<?=$rowasi["id_personal"];?>' style='text-decoration:none'>Editar</a>												

@@ -43,7 +43,7 @@
 							<td><?php echo ucfirst(htmlspecialchars($tipo)); ?></td>
 							<td><?php echo ucfirst(htmlspecialchars($rol)); ?></td>
 							<td>
-								<a class='btn btn-danger' href='adscripciones.php?ok=6&area=4&id=<?=$rowpergpo["ips"];?>' style='text-decoration:none'>Quitar</a>												
+								<a class='btn btn-danger' href='adscripciones.php?ok=6&area=3&id=<?=$rowpergpo["ips"];?>' style='text-decoration:none'>Quitar</a>												
 								
 							</td>
 						</tr>
@@ -63,7 +63,7 @@
 <div class="collapse" id="aiaG<?=$idgpo;?>">
     <div class="card card-body">
 
-        <form action="adscripciones.php?ok=8&area=4&sa=<?=$idgpo;?>&in=2&tp=1" method="POST">
+        <form action="adscripciones.php?ok=8&area=3&sa=<?=$idgpo;?>&in=2&tp=1" method="POST">
 
            <!-- <input type="text" id="buscadorB<?=$idgpo;?>" class="form-control mb-3" placeholder="Buscar por nombre">-->
 			<input type="text"    id="buscadorGB<?=$idgpo;?>" data-filter-table="tablaCuerpoGB<?=$idgpo;?>" data-filter-columns="1,2" class="form-control mb-3" placeholder="Buscar por nombre o tipo">	
@@ -145,7 +145,7 @@
 <div class="collapse" id="aiadG<?=$idgpo;?>">
     <div class="card card-body">
 
-        <form action="adscripciones.php?ok=8&area=4&sa=<?=$idgpo;?>&in=3&tp=2" method="POST">
+        <form action="adscripciones.php?ok=8&area=3&sa=<?=$idgpo;?>&in=3&tp=2" method="POST">
 
            <!-- <input type="text" id="buscadorC<?=$idgpo;?>" class="form-control mb-3" placeholder="Buscar por nombre">-->
 			<input type="text" id="buscadorGC<?=$idgpo;?>" data-filter-table="tablaCuerpoGC<?=$idgpo;?>" data-filter-columns="1,2" class="form-control mb-3" placeholder="Buscar por nombre o tipo">

@@ -35,9 +35,18 @@
 	ORDER BY p.nombre ASC";
 	$resulttec = $connect->query($tec);
 
-	$ins="SELECT * FROM personal WHERE id_tipo_personal = 3 ORDER BY activo DESC, nombre ASC, apellido_paterno ASC, apellido_materno ASC, nombre ASC; ";
-	$resultins = $connect->query($ins);
-	
+	$admin = "SELECT p.id_personal AS NoPersonal, p.nombre, p.cargo, c.nombre AS Cargo, p.id_tipo_personal, ps.id_personal_secretarias AS ips, ps.id_secretarias, ps.rol
+	FROM personal p
+	INNER JOIN personal_secretarias ps
+	ON p.id_personal = ps.id_personal
+	INNER JOIN cargos c
+	ON p.cargo = c.id_cargo
+	WHERE ps.id_secretarias = 2 AND c.activo = 1 AND ps.rol != 'responsable' AND p.id_tipo_personal = 2 AND p.activo = 1 AND ps.id_subarea = 0
+	ORDER BY ps.rol ASC, `p`.`nombre` ASC
+							
+";
+	$resultadmin = $connect->query($admin);
+							
 
 	if ($resultdir === false) {
 		die("Error en la consulta: " . $connect->error);
@@ -48,6 +57,9 @@
 	if ($resulttec === false) {
 		die("Error en la consulta: " . $connect->error);
 	}
+	if ($resultadmin === false) {
+		die("Error en la consulta: " . $connect->error);
+	}
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -56,11 +68,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Perfil de usuario">
 	<meta name="author" content="RdJG">
-    <title>Personal</title>
+    <title><?= $name1 = ucfirst(substr($name, 0, -4));?></title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
     <!-- Bootstrap 5 -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    
+    <link rel="stylesheet"href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <!-- SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     
@@ -74,7 +86,6 @@
 					include 'funciones1.php'; 
 						if(isset($_GET["ok"]) ){
 							if($_GET["ok"] == 6 ){
-								echo "quitar integrante ".$_GET["id"];
 								$area = $_GET["area"];
 								switch($area){
 									case 1: $tab = "secretaria"; Break;
@@ -85,10 +96,17 @@
 									case 6: $tab = "laboratorio"; Break;								
 								}
 								  eliminarAdscripcionPersonal($tab);
-							//	insertar_ins();
 							}
-							if($_GET["ok"] == 8 ){
-								
+							if($_GET["ok"] == 7 ){
+								agregarPersonalUnidad();							
+							}
+							if($_GET["ok"] == 5 ){
+								var_dump($_GET);
+								echo "<br>";
+								var_dump($_POST);
+								agregarPersonalSecSub();							
+							}
+							if($_GET["ok"] == 8 ){								
 								$area = $_GET["area"];
 								$sa = $_GET["sa"];
 								$in = $_GET["in"];
@@ -105,13 +123,9 @@
 									case 1: $rol ='responsable'; break;
 									case 2: $rol ='integrante'; break;
 									case 3: $rol ='administrativo'; break;
-									case 4: $rol ='colaborador'; break;
-									
+									case 4: $rol ='colaborador'; break;									
 								}
-									agregar_personal_adscripcion( $tab, $sa,$_POST['personal'] ?? [],$rol, $tp);
-									//agregar_personal_adscripcion( $tab, $sa,$ids,'integrante', $tp);
-									//echo $tab." ".$sa." ".$tp;
-								
+									agregar_personal_adscripcion( $tab, $sa,$_POST['personal'] ?? [],$rol, $tp);								
 							}
 						}
 			?>
@@ -183,7 +197,7 @@
                                 <div class="card-header">
                                    <h2> Secretaría Administrativa</h2>
                                 </div>
-                                <?php // include  'secretaria/administrativa.php'; ?>
+                                <?php include  'secretaria/administrativa.php'; ?>
                             </div>
 							<br>
 							<br>
@@ -350,7 +364,50 @@ document.addEventListener("input", function(e) {
                          data-bs-parent="#acordeonInstitucional">
 
                         <div class="accordion-body">
-                            <?php // include  'unidades/contenido.php'; ?>
+                            <?php 
+							// include  'unidades/contenido.php'; 
+							$unidades = "SELECT id_unidades, nombre AS unidad FROM unidades WHERE activo = 1 AND id_unidades != 7 ORDER BY nombre ASC";
+							$resultunidades = $connect->query($unidades);
+							if ($resultunidades === false) {
+								die("Error en la consulta: " . $connect->error);
+							}
+							?>
+							<?php 
+							while ($rowuni = $resultunidades->fetch_assoc()):
+								$nombre = $rowuni['unidad'] ?? '';
+								$iduni = $rowuni['id_unidades'] ?? '';
+								?>
+								 <div class="card mb-3 bg-primary text-white">
+									<div class="card-header">
+										<h2><?php echo ucfirst(htmlspecialchars($nombre)); ?></h2>
+									</div>
+									
+									<?php include  'unidades/contenido.php'; ?>
+								
+								<?php
+								$subarea="SELECT id_subarea, subarea, id_area FROM subareas WHERE id_organigrama = 5 AND id_area = $iduni";
+								$resultsubarea = $connect->query($subarea);
+								if ($resultsubarea === false) {
+									die("Error en la consulta: " . $connect->error);
+								}
+								while ($rowsubarea = $resultsubarea->fetch_assoc()):
+									 $sua = $rowsubarea["subarea"];
+									 $idsua = $rowsubarea["id_subarea"];
+								?>
+								<div class="card-header ">
+										<h4><?php echo ucfirst(htmlspecialchars($sua)); ?></h4>
+									</div>
+							
+								<?php
+								if($sua !== "") { include'unidades/subarea.php';}
+								?>
+									
+								<?php endwhile; ?>
+								</div>
+								<br>
+								<br>
+								<br>
+                            <?php endwhile; ?>
                         </div>
                     </div>
                 </div>

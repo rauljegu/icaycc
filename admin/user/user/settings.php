@@ -58,4 +58,9 @@ switch ($name) {
         $name = basename($_SERVER['PHP_SELF'] ?? 'personal.php');
         include __DIR__ . '/activo.php';
         break;
+	case 'responsables.php':
+        $menu = 4;
+        $name = basename($_SERVER['PHP_SELF'] ?? 'personal.php');
+        include __DIR__ . '/activo.php';
+        break;
 }

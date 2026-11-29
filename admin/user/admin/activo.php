@@ -9,5 +9,8 @@ switch($menu){
 	case 6:  $active6 = " active"; break;
 	case 7:  $active7 = " active"; break;
 	case 8:  $active8 = " active"; break;
+	case 9:  $active9 = " active"; break;
+	case 10:  $active10 = " active"; break;
+	case 11:  $active11 = " active"; break;
 }
 ?>

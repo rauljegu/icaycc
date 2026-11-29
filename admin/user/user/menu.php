@@ -28,6 +28,9 @@
 					<li class="nav-item ">
                         <a class="nav-link <?php echo isset($active3) ? $active3 : ''; ?>" href="<?=$lev;?>adscripciones.php">Adscripciones</a>
                     </li>
+					<li class="nav-item ">
+                        <a class="nav-link <?php echo isset($active4) ? $active4 : ''; ?>" href="<?=$lev;?>responsables.php">Responsables</a>
+                    </li>
               </ul>
                 <ul class="navbar-nav">
                     <li class="nav-item active">
