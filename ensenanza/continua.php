@@ -1,6 +1,116 @@
 <?php
 require_once __DIR__ . '/../config/config.php';
-require_once ROOT_PATH . '/includes/slider-revolution.php';
+
+// Información institucional de Educación Continua
+try {
+    $sqlInformacion = "
+        SELECT
+            descripcion_institucional,
+            descripcion_educacion,
+            texto_boton,
+            archivo_calendario
+        FROM educacion_informacion
+        WHERE activo = 1
+        ORDER BY id ASC
+        LIMIT 1
+    ";
+
+    $stmtInformacion = $pdo->query($sqlInformacion);
+    $informacionEducacion = $stmtInformacion->fetch(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log("Error al consultar la información de Educación Continua: " . $e->getMessage());
+    $informacionEducacion = false;
+}
+// Recursos para docentes
+try {
+    $sqlRecursos = "
+        SELECT titulo, archivo
+        FROM educacion_recursos
+        WHERE activo = 1
+        ORDER BY orden ASC, id ASC
+        LIMIT 4
+    ";
+
+    $stmtRecursos = $pdo->query($sqlRecursos);
+    $recursosDocentes = $stmtRecursos->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log("Error al consultar los recursos para docentes: " . $e->getMessage());
+    $recursosDocentes = [];
+}
+
+// Oferta educativa para el carrusel público
+try {
+    $sqlOferta = "
+        SELECT id, titulo, imagen, micrositio_url
+        FROM actividades_academicas
+        WHERE publicado = 1
+          AND mostrar_carrusel = 1
+          AND imagen IS NOT NULL
+          AND imagen <> ''
+        ORDER BY orden_carrusel ASC, id DESC
+    ";
+
+    $stmtOferta = $pdo->query($sqlOferta);
+    $ofertaEducativa = $stmtOferta->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log("Error al consultar la oferta educativa: " . $e->getMessage());
+    $ofertaEducativa = [];
+}
+
+// Actas del Comité de Educación Continua
+try {
+    $sqlActas = "
+        SELECT
+            a.id AS id_anio,
+            a.anio,
+            d.id AS id_documento,
+            d.titulo,
+            d.archivo
+        FROM educacion_actas_anios a
+        INNER JOIN educacion_actas_documentos d
+            ON d.id_anio = a.id
+            AND d.activo = 1
+        WHERE a.activo = 1
+        ORDER BY a.orden ASC, a.anio DESC, d.orden ASC, d.id ASC
+    ";
+
+    $stmtActas = $pdo->query($sqlActas);
+    $actasPorAnio = [];
+
+    while ($acta = $stmtActas->fetch(PDO::FETCH_ASSOC)) {
+        $idAnio = $acta['id_anio'];
+
+        if (!isset($actasPorAnio[$idAnio])) {
+            $actasPorAnio[$idAnio] = [
+                'anio' => $acta['anio'],
+                'documentos' => []
+            ];
+        }
+
+        $actasPorAnio[$idAnio]['documentos'][] = [
+            'titulo' => $acta['titulo'],
+            'archivo' => $acta['archivo']
+        ];
+    }
+} catch (PDOException $e) {
+    error_log("Error al consultar las actas de Educación Continua: " . $e->getMessage());
+    $actasPorAnio = [];
+}
+
+// Carrusel de servicios de Educación Continua
+try {
+    $sqlServicios = "
+        SELECT titulo, imagen, texto_boton, enlace
+        FROM educacion_servicios
+        WHERE activo = 1
+        ORDER BY orden ASC, id ASC
+    ";
+    $stmtServicios = $pdo->query($sqlServicios);
+    $servicios = $stmtServicios->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    error_log("Error al consultar los servicios de Educación Continua: " . $e->getMessage());
+    $servicios = [];
+}
 $sql = "
 SELECT
     d.*,
@@ -26,16 +136,16 @@ $unidad = $stmt->fetch(PDO::FETCH_ASSOC);
 
 $sql1 = "
 SELECT
-    *
-FROM comites c
+    p.nombre
+FROM comites_comisiones c
 
-INNER JOIN integrantes_comites ic
-    ON c.id_comites = ic.id_integrantes_comites
+INNER JOIN comite_docencia ic
+    ON c.ic_cc = ic.id_cc
 
 INNER JOIN personal p
-    ON p.id_personal = ic.responsable
+    ON p.id_personal = ic.id_personal
 
-WHERE c.id_comites = 9
+WHERE c.ic_cc = 6;
 ";
 
 try {
@@ -112,37 +222,110 @@ try {
     <div class="row g-4">
 		<div class="mt-5" id="servicios">
 
-				<?php
-				mostrarSliderRevolution(
-					'https://www.atmosfera.unam.mx/educacion-continua/',
-					'brutal-hero1-1'
-				);
-				finalizarSlidersRevolution();
-				?>
+                <?php if (!empty($servicios)): ?>
+                    <div id="carouselEducacionServicios"
+                         class="carousel slide"
+                         data-bs-ride="carousel">
+
+                        <?php if (count($servicios) > 1): ?>
+                            <div class="carousel-indicators">
+                                <?php foreach ($servicios as $indice => $servicio): ?>
+                                    <button type="button"
+                                            data-bs-target="#carouselEducacionServicios"
+                                            data-bs-slide-to="<?= $indice; ?>"
+                                            class="<?= $indice === 0 ? 'active' : ''; ?>"
+                                            aria-current="<?= $indice === 0 ? 'true' : 'false'; ?>"
+                                            aria-label="Servicio <?= $indice + 1; ?>">
+                                    </button>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+
+                        <div class="carousel-inner">
+                            <?php foreach ($servicios as $indice => $servicio): ?>
+                                <?php
+                                $imagenServicio = trim($servicio['imagen'] ?? '');
+                                if (
+                                    $imagenServicio !== '' &&
+                                    !preg_match('~^(https?:)?//~i', $imagenServicio)
+                                ) {
+                                    $imagenServicio = rtrim(BASE_URL, '/') . '/' . ltrim($imagenServicio, '/');
+                                }
+                                ?>
+                                <div class="carousel-item <?= $indice === 0 ? 'active' : ''; ?>">
+                                    <div class="position-relative">
+                                        <img src="<?= htmlspecialchars($imagenServicio, ENT_QUOTES, 'UTF-8'); ?>"
+                                             class="d-block w-100"
+                                             alt="<?= htmlspecialchars($servicio['titulo'] ?? 'Educación Continua', ENT_QUOTES, 'UTF-8'); ?>"
+                                             style="aspect-ratio:1240 / 460; object-fit:cover;">
+
+                                        <a href="<?= htmlspecialchars($servicio['enlace'], ENT_QUOTES, 'UTF-8'); ?>"
+                                           class="btn btn-primary boton-fondo-verde position-absolute start-50 translate-middle-x"
+                                           style="bottom:15%;"
+                                           target="_blank"
+                                           rel="noopener noreferrer">
+                                            <?= htmlspecialchars($servicio['texto_boton'], ENT_QUOTES, 'UTF-8'); ?>
+                                        </a>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+
+                        <?php if (count($servicios) > 1): ?>
+                            <button class="carousel-control-prev"
+                                    type="button"
+                                    data-bs-target="#carouselEducacionServicios"
+                                    data-bs-slide="prev"
+                                    aria-label="Anterior">
+                                <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                            </button>
+                            <button class="carousel-control-next"
+                                    type="button"
+                                    data-bs-target="#carouselEducacionServicios"
+                                    data-bs-slide="next"
+                                    aria-label="Siguiente">
+                                <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                            </button>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
 
 		</div>
 		<div class="col-12 col-md-6">
             <div class="card shadow-sm h-100">
                 <div class="card-body" >
                     <h2 class="card-title">ICAyCC - UNAM</h2>
-					
-					<p>El <b>Instituto de Ciencias de la Atmósfera y Cambio Climático</b> de la Universidad Nacional Autónoma de México es una institución líder en investigación 
-					de frontera en ciencias atmosféricas y ambientales, multidisciplinaria e integral, partícipe en las soluciones de problemas nacionales en su área y
-					generadora de científicos de alto nivel.</p>
-					<p>Dentro de la educación continua, el académico puede ofertar cursos de corta duración, congresos, paneles de expertos, foros, 
-					simposios, mesas redondas, seminarios, conferencias, sesiones académicas, coloquios, talleres, diplomados, videoconferencias y jornadas. 
-					Registrar estas actividades como parte de la educación continua tiene diversos beneficios. 
-					Por ejemplo, se extienden constancias con valor curricular por parte de la UNAM, se pueden generar recursos extraordinarios y son actividades 
-					que son tomadas en cuenta por las evaluaciones del PRIDE. Además, estas actividades son susceptibles de hacer una equivalencia de créditos en los 
-					planes de estudio de licenciaturas, maestrías y doctorados de la UNAM.</p>
-					<a
-							href="https://www.atmosfera.unam.mx/wp-content/uploads/2026/08/Calendario-de-Sesiones-de-Educacio%CC%81n-Continua-2026-2027.pdf"
-							target="_blank"
-							rel="noopener noreferrer"
-							class="btn btn-primary boton-fondo-verde"
-						>
-							VER CALENDARIO
-											</a>
+
+                    <?php if ($informacionEducacion): ?>
+                        <?php if (!empty($informacionEducacion['descripcion_institucional'])): ?>
+                            <p><?= htmlspecialchars($informacionEducacion['descripcion_institucional'], ENT_QUOTES, 'UTF-8'); ?></p>
+                        <?php endif; ?>
+
+                        <?php if (!empty($informacionEducacion['descripcion_educacion'])): ?>
+                            <p><?= htmlspecialchars($informacionEducacion['descripcion_educacion'], ENT_QUOTES, 'UTF-8'); ?></p>
+                        <?php endif; ?>
+
+                        <?php
+                        $rutaCalendario = trim($informacionEducacion['archivo_calendario'] ?? '');
+
+                        if (
+                            $rutaCalendario !== '' &&
+                            !preg_match('~^(https?:)?//~i', $rutaCalendario)
+                        ) {
+                            $rutaCalendario = rtrim(BASE_URL, '/') . '/' . ltrim($rutaCalendario, '/');
+                        }
+                        ?>
+
+                        <?php if ($rutaCalendario !== ''): ?>
+                            <a href="<?= htmlspecialchars($rutaCalendario, ENT_QUOTES, 'UTF-8'); ?>"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               class="btn btn-primary boton-fondo-verde">
+                                <?= htmlspecialchars($informacionEducacion['texto_boton'], ENT_QUOTES, 'UTF-8'); ?>
+					 
+                            </a>
+                        <?php endif; ?>
+                    <?php endif; ?>								   
                 </div>
             </div>
         </div> 
@@ -160,7 +343,7 @@ try {
 						<?= htmlspecialchars($unidad['correo']); ?>
 					</a><br>
 					<a
-							href="https://www.atmosfera.unam.mx/wp-content/uploads/2023/09/Formato-de-educacio%CC%81n-continua-2023.docx"
+							href="<?=BASE_URL?>wp-content/uploads/2023/09/Formato-de-educacio%CC%81n-continua-2023.docx"
 							target="_blank"
 							rel="noopener noreferrer"
 							class="btn btn-primary boton-fondo-verde"
@@ -171,210 +354,211 @@ try {
             </div>
         </div> 
 		
-		 <!-- MENÚS Y CONTENIDO -->
+		         <!-- ACTAS DEL COMITÉ DE EDUCACIÓN CONTINUA -->
         <div class="col-12">
-			<h3 class="text-center">Actas del Comité de Educación Continua</h3>
-            <div class="d-flex flex-column flex-lg-row align-items-stretch">
+            <h3 class="text-center">Actas del Comité de Educación Continua</h3>
 
-                <!-- ========================= -->
-                <!-- MENÚ VERTICAL / HORIZONTAL -->
-                <!-- ========================= -->
+            <?php if (!empty($actasPorAnio)): ?>
+                <?php $primerAnio = array_key_first($actasPorAnio); ?>
 
-                <div
-                    class="nav nav-tabs flex-row flex-lg-column
-                           me-lg-3 mb-3 mb-lg-0"
-                    id="nav-tab"
-                    role="tablist"
-                    aria-orientation="vertical"
-                >
+                <div class="d-flex flex-column flex-lg-row align-items-stretch">
+                    <div class="nav nav-tabs flex-row flex-lg-column me-lg-3 mb-3 mb-lg-0"
+                         id="nav-actas"
+                         role="tablist"
+                         aria-orientation="vertical">
 
-                    <button
-                        class="nav-link active boton-fondo-verde"
-                        id="nav-Actas24-tab"
-                        data-bs-toggle="tab"
-                        data-bs-target="#nav-Actas24"
-                        type="button"
-                        role="tab"
-                        aria-controls="nav-Actas24"
-                        aria-selected="true"
-                    >
-                        Actas 2024
-                    </button>
-
-
-                    <button
-                        class="nav-link boton-fondo-verde"
-                        id="nav-Actas25-tab"
-                        data-bs-toggle="tab"
-                        data-bs-target="#nav-Actas25"
-                        type="button"
-                        role="tab"
-                        aria-controls="nav-Actas25"
-                        aria-selected="false"
-                    >
-                        Actas 2025
-                    </button>
-            
-                </div>
-
-
-                <!-- ========================= -->
-                <!-- CONTENIDO DE LAS TABS -->
-                <!-- ========================= -->
-
-                <div
-                    class="tab-content flex-grow-1"
-                    id="nav-tabContent"
-                >
-
-
-                    <!-- ================================= -->
-                    <!-- Actas 24-->
-                    <!-- ================================= -->
-
-                    <div
-                        class="tab-pane fade show active"
-                        id="nav-Actas24"
-                        role="tabpanel"
-                        aria-labelledby="nav-Actas24-tab"
-                        tabindex="0"
-                    >
-
-					<div class="d-grid gap-4">
-                            <!-- CARD 1 -->
-                            <div class="card shadow-sm">
-                                <div class="row g-0">
-									<a href="https://www.atmosfera.unam.mx/educacion-continua/#1749661993010-e98ae8f1-650e"
-												target="_blank"
-                                                rel="noopener noreferrer"
-                                                class="btn btn-primary boton-fondo-verde"
-										>
-											ACTAS 2024
-									</a>
-                                </div>
-                            </div>                                    
-                        </div>
-
+                        <?php foreach ($actasPorAnio as $idAnio => $datosAnio): ?>
+                            <button
+                                class="nav-link <?= $idAnio === $primerAnio ? 'active' : ''; ?> boton-fondo-verde"
+                                id="nav-actas-<?= (int) $idAnio; ?>-tab"
+                                data-bs-toggle="tab"
+                                data-bs-target="#nav-actas-<?= (int) $idAnio; ?>"
+                                type="button"
+                                role="tab"
+                                aria-controls="nav-actas-<?= (int) $idAnio; ?>"
+                                aria-selected="<?= $idAnio === $primerAnio ? 'true' : 'false'; ?>">
+                                Actas <?= htmlspecialchars((string) $datosAnio['anio'], ENT_QUOTES, 'UTF-8'); ?>
+                            </button>
+                        <?php endforeach; ?>
                     </div>
 
-					<!-- ================================= -->
-                    <!-- Actas 25 -->
-                    <!-- ================================= -->
+                    <div class="tab-content flex-grow-1" id="nav-actas-content">
+                        <?php foreach ($actasPorAnio as $idAnio => $datosAnio): ?>
+                            <div
+                                class="tab-pane fade <?= $idAnio === $primerAnio ? 'show active' : ''; ?>"
+                                id="nav-actas-<?= (int) $idAnio; ?>"
+                                role="tabpanel"
+                                aria-labelledby="nav-actas-<?= (int) $idAnio; ?>-tab"
+                                tabindex="0">
 
-                    <div
-                        class="tab-pane fade"
-                        id="nav-Actas25"
-                        role="tabpanel"
-                        aria-labelledby="nav-Actas25-tab"
-                        tabindex="0"
-                    >
+                                <div class="d-grid gap-3">
+                                    <?php foreach ($datosAnio['documentos'] as $documento): ?>
+                                        <?php
+                                        $rutaActa = trim($documento['archivo'] ?? '');
 
-                        <div class="d-grid gap-4">
-                            <!-- CARD 1 -->
-                            <div class="card shadow-sm">
-                                <div class="row g-0">
-									<a href="https://www.atmosfera.unam.mx/educacion-continua/#1749661993010-1d7fa9cd-62b2x"
-												target="_blank"
-                                                rel="noopener noreferrer"
-                                                class="btn btn-primary boton-fondo-verde"
-										>
-											ACTAS 2025
-									</a>
+                                        if (
+                                            $rutaActa !== '' &&
+                                            !preg_match('~^(https?:)?//~i', $rutaActa)
+                                        ) {
+                                            $rutaActa = rtrim(BASE_URL, '/') . '/' . ltrim($rutaActa, '/');
+                                        }
+                                        ?>
+
+                                        <a href="<?= htmlspecialchars($rutaActa, ENT_QUOTES, 'UTF-8'); ?>"
+                                           target="_blank"
+                                           rel="noopener noreferrer"
+                                           class="btn btn-primary boton-fondo-verde">
+                                            <?= htmlspecialchars($documento['titulo'], ENT_QUOTES, 'UTF-8'); ?>
+                                        </a>
+                                    <?php endforeach; ?>
                                 </div>
-                            </div>                                    
-                        </div>
+                            </div>
+                        <?php endforeach; ?>
                     </div>
-
-                                                
-  
                 </div>
-
-            </div>
-
+            <?php else: ?>
+                <p class="text-center">Por el momento no hay actas disponibles.</p>
+            <?php endif; ?>
         </div>
 
-		<div class="mt-5" id="oferta">
-			<h3 class="text-center" >Oferta Educativa</h3>
-				<iframe src="sr/oferta.php" width="100%" height="400px"></iframe>
+<div class="mt-5" id="oferta">
+            <h3 class="text-center">Oferta Educativa</h3>
 
-		</div>
-		
-		
-		
-		
-		
-		<div class="row g-4" style="background:#F2FAFF;" id="recursos">
-			<h3 class="text-center" >Recursos para Docentes</h3>
-			<!-- PRESENTACION 2 -->
-			<div class="col-12 col-md-3">
-				<div class="card shadow-sm h-100">
-					<div class="card-body d-flex flex-column justify-content-center align-items-center text-center card-fondo-medium">
-						<h2 class="card-title"><i class="bi bi-person-wheelchair"></i></h2><br>
-						<p>Recomendaciones a docentes para la atenci&oacute;n a distancia a estudiantes con discapacidad</p>
-						<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2020/08/Recomendaciones-para-docentes-DDU.DGACO_.UNAPDI.pdf"
-							target="_blank"
-							rel="noopener noreferrer"
-							class="btn btn-primary boton-fondo-verde"
-						>
-							DESCARGAR
-						</a>
+            <?php if (!empty($ofertaEducativa)): ?>
+                <div id="carouselOfertaEducativa"
+                     class="carousel slide"
+                     data-bs-ride="carousel">
+
+                    <?php if (count($ofertaEducativa) > 1): ?>
+                        <div class="carousel-indicators">
+                            <?php foreach ($ofertaEducativa as $indice => $actividad): ?>
+                                <button type="button"
+                                        data-bs-target="#carouselOfertaEducativa"
+                                        data-bs-slide-to="<?= $indice; ?>"
+                                        class="<?= $indice === 0 ? 'active' : ''; ?>"
+                                        aria-current="<?= $indice === 0 ? 'true' : 'false'; ?>"
+                                        aria-label="Actividad <?= $indice + 1; ?>">
+                                </button>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <div class="carousel-inner">
+                        <?php foreach ($ofertaEducativa as $indice => $actividad): ?>
+                            <?php
+                            $imagenActividad = trim($actividad['imagen'] ?? '');
+                            if (
+                                $imagenActividad !== '' &&
+                                !preg_match('~^(https?:)?//~i', $imagenActividad)
+                            ) {
+                                $imagenActividad = rtrim(BASE_URL, '/') . '/' . ltrim($imagenActividad, '/');
+                            }
+
+                            $enlaceActividad = trim($actividad['micrositio_url'] ?? '');
+                            ?>
+
+                            <div class="carousel-item <?= $indice === 0 ? 'active' : ''; ?>">
+                                <?php if ($enlaceActividad !== ''): ?>
+                                    <a href="<?= htmlspecialchars($enlaceActividad, ENT_QUOTES, 'UTF-8'); ?>"
+                                       target="_blank"
+                                       rel="noopener noreferrer"
+                                       class="d-block text-decoration-none">
+                                <?php endif; ?>
+
+                                <img src="<?= htmlspecialchars($imagenActividad, ENT_QUOTES, 'UTF-8'); ?>"
+                                     class="d-block w-100"
+                                     alt="<?= htmlspecialchars($actividad['titulo'], ENT_QUOTES, 'UTF-8'); ?>"
+                                     style="aspect-ratio:1200 / 450; object-fit:cover;">
+
+                                <div class="carousel-caption d-block">
+                                    <h5><?= htmlspecialchars($actividad['titulo'], ENT_QUOTES, 'UTF-8'); ?></h5>
+                                </div>
+
+                                <?php if ($enlaceActividad !== ''): ?>
+                                    </a>
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
                     </div>
-				</div>
-			</div>
-			
 
-
-			<!-- PRESENTACION 3 -->
-		   <div class="col-12 col-md-3">
-				<div class="card shadow-sm h-100">
-					<div class="card-body d-flex flex-column justify-content-center align-items-center text-center card-fondo-verde">
-						<h2 class="card-title"><i class="bi bi-display"></i></h2><br>
-						<p>Recomendaciones para la transici&oacute;n a la docencia no presencial</p>
-						<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2020/08/UNAM-%E2%80%A2-Recomendaciones-para-la-transicio%CC%81n-a-la-docencia-no-presencial.pdf"
-							target="_blank"
-							rel="noopener noreferrer"
-							class="btn btn-primary boton-fondo-verde"
-						>
-							DESCARGAR
-						</a>
-					</div>
-				</div>
-			</div>
-				 <!-- PRESENTACION 1 -->
-			<div class="col-12 col-md-3">
-				<div class="card shadow-sm h-100">
-					<div class="card-body d-flex flex-column justify-content-center align-items-center text-center card-fondo-medium">
-						<h2 class="card-title">	<i class="bi bi-gender-ambiguous"></i></h2><br>
-						<p>Recomendaciones de la Comisi&oacute;n de Derechos Humanos y G&eacute;nero para las Unidades de Educaci&oacute;n Continua</p>
-						<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2020/08/REDEC-%E2%80%A2-Comisi%C3%B3n-de-Derechos-Humanos-y-G%C3%A9nero-%E2%80%A2-Recomendaciones-para-las-Unidades-de-Educaci%C3%B3n-Continua-.pdf"
-							target="_blank"
-							rel="noopener noreferrer"
-							class="btn btn-primary boton-fondo-verde"
-						>
-							DESCARGAR
-						</a>
-					</div>
-				</div>
-			</div>
-			<!-- PRESENTACION 1 -->
-			<div class="col-12 col-md-3">
-				<div class="card shadow-sm h-100">
-					<div class="card-body d-flex flex-column justify-content-center align-items-center text-center card-fondo-medium">
-						<h2 class="card-title">	<i class="bi bi-book"></i></h2><br>
-						<p>Código de ética para una cultura de la igualdad de INFORMES Y ATENCIÓN</p>
-						<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2020/08/CODIGO-DE-ETICA-PARA-LA-IGUALDAD-DE-GENERO_CCA_EC.pdf"
-							target="_blank"
-							rel="noopener noreferrer"
-							class="btn btn-primary boton-fondo-verde"
-						>
-							DESCARGAR
-						</a>
-					</div>
-				</div>
-			</div>
-			<p></p>
-		</div>
+                    <?php if (count($ofertaEducativa) > 1): ?>
+                        <button class="carousel-control-prev"
+                                type="button"
+                                data-bs-target="#carouselOfertaEducativa"
+                                data-bs-slide="prev"
+                                aria-label="Anterior">
+                            <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                        </button>
+                        <button class="carousel-control-next"
+                                type="button"
+                                data-bs-target="#carouselOfertaEducativa"
+                                data-bs-slide="next"
+                                aria-label="Siguiente">
+                            <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                        </button>
+                    <?php endif; ?>
+                </div>
+            <?php else: ?>
+                <p class="text-center">Por el momento no hay actividades disponibles.</p>
+            <?php endif; ?>
+        </div>
 		
+		
+		
+		
+        <!-- RECURSOS PARA DOCENTES -->
+        <div class="row g-4" style="background:#F2FAFF;" id="recursos">
+            <h3 class="text-center">Recursos para Docentes</h3>
+
+            <?php if (!empty($recursosDocentes)): ?>
+                <?php foreach ($recursosDocentes as $indice => $recurso): ?>
+                    <?php
+                    $rutaRecurso = trim($recurso['archivo'] ?? '');
+
+                    if (
+                        $rutaRecurso !== '' &&
+                        !preg_match('~^(https?:)?//~i', $rutaRecurso)
+                    ) {
+                        $rutaRecurso = rtrim(BASE_URL, '/') . '/' . ltrim($rutaRecurso, '/');
+                    }
+
+                    $iconosRecursos = [
+                        'bi-person-wheelchair',
+                        'bi-display',
+                        'bi-gender-ambiguous',
+                        'bi-book'
+                    ];
+                    $clasesRecursos = [
+                        'card-fondo-medium',
+                        'card-fondo-verde',
+                        'card-fondo-medium',
+                        'card-fondo-medium'
+                    ];
+                    ?>
+
+                    <div class="col-12 col-md-3">
+                        <div class="card shadow-sm h-100">
+                            <div class="card-body d-flex flex-column justify-content-center align-items-center text-center <?= $clasesRecursos[$indice % 4]; ?>">
+                                <h2 class="card-title">
+                                    <i class="bi <?= $iconosRecursos[$indice % 4]; ?>"></i>
+                                </h2>
+                                <br>
+                                <p><?= htmlspecialchars($recurso['titulo'], ENT_QUOTES, 'UTF-8'); ?></p>
+                                <a href="<?= htmlspecialchars($rutaRecurso, ENT_QUOTES, 'UTF-8'); ?>"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   class="btn btn-primary boton-fondo-verde">
+                                    DESCARGAR
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
+
+            <p></p>
+        </div>
+
 		<h3 class="text-center" >INFORMES Y ATENCI&Oacute;N</h3>
 		<div class="row g-3" style="background:#F2FAFF;">
 			<div class="col-12 col-md-4">
@@ -387,7 +571,7 @@ try {
 							if (isset($stmt1) && $stmt1 !== false) {
 								while ($comite = $stmt1->fetch(PDO::FETCH_ASSOC)) {
 							?>
-									<p><?= htmlspecialchars($comite['integrante'] ?? '', ENT_QUOTES, 'UTF-8'); ?></p>
+									<p><?= htmlspecialchars($comite['nombre'] ?? '', ENT_QUOTES, 'UTF-8'); ?></p>
 							<?php
 								}
 							}
@@ -435,5 +619,4 @@ try {
 
 
 <?php 
-//finalizarSlidersRevolution();
 require_once ROOT_PATH . '/includes/footer.php'; ?>

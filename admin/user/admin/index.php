@@ -1,4 +1,5 @@
-<?php //include 'settings.php'; 
+<?php 
+include 'settings.php'; 
 	//$name =basename($_SERVER["PHP_SELF"]);	
 	
 

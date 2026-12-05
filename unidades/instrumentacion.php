@@ -220,11 +220,12 @@ $unidad = $stmt->fetch(PDO::FETCH_ASSOC);
 
 			<!--<div class="mt-5" id="servicios">
 
-				<?php/*
+				<?php
+				/*
 				mostrarSliderRevolution(
 					'https://www.atmosfera.unam.mx/secretaria-academica/vinculacion/',
 					'Laboratorios'
-				);*/>
+				);*/
 				?>
 
 			</div>-->

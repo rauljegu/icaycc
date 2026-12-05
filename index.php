@@ -255,32 +255,73 @@ $actualidad = $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
 		<?php include __DIR__ . '/includes/agenda_vista.php'; ?>
         <section id="pronosticos" class="section">
             <div class="container">
-                <div class="section-kicker mb-2">Servicios científicos</div>
-                <h2 class="section-title display-6 mb-2">Pronósticos</h2>
+                <!--<div class="section-kicker mb-2">Servicios científicos</div>-->
+                <h2 class="section-title display-6 mb-2">Servicios científicos</h2>
                 <p class="section-intro mb-4">Accede directamente a las herramientas y servicios de pronóstico del Instituto.</p>
                 <div class="row g-4">
-                    <div class="col-md-4">
+                    <!--<div class="col-md-4">
                         <article class="forecast-card">
                             <i class="bi bi-cloud-sun forecast-icon" aria-hidden="true"></i>
                             <h3 class="h4 mt-3">Pronósticos</h3>
                             <p>Consulta el portal de pronósticos atmosféricos.</p>
                             <a class="btn btn-light fw-semibold mt-2" href="https://pronosticos.atmosfera.unam.mx/" target="_blank" rel="noopener noreferrer">Ir al pronóstico <i class="bi bi-box-arrow-up-right ms-1"></i></a>
                         </article>
-                    </div>
-                    <div class="col-md-4">
+                    </div>-->
+                    <div class="col-md-6">
                         <article class="forecast-card">
                             <i class="bi bi-wind forecast-icon" aria-hidden="true"></i>
                             <h3 class="h4 mt-3">Pronóstico de ozono</h3>
                             <p>Consulta la información relacionada con el ozono.</p>
-                            <a class="btn btn-light fw-semibold mt-2" href="https://pronosticos.atmosfera.unam.mx/ozono/" target="_blank" rel="noopener noreferrer">Consultar ozono <i class="bi bi-box-arrow-up-right ms-1"></i></a>
+                           <!-- <a class="btn btn-light fw-semibold mt-2" href="https://pronosticos.atmosfera.unam.mx/ozono/" target="_blank" rel="noopener noreferrer">Consultar ozono <i class="bi bi-box-arrow-up-right ms-1"></i></a>-->
+                            <a class="btn btn-light fw-semibold mt-2" href="https://aire.atmosfera.unam.mx/" target="_blank" rel="noopener noreferrer">Consultar ozono <i class="bi bi-box-arrow-up-right ms-1"></i></a>
                         </article>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-6">
                         <article class="forecast-card">
                             <i class="bi bi-activity forecast-icon" aria-hidden="true"></i>
-                            <h3 class="h4 mt-3">Operativo</h3>
+                            <h3 class="h4 mt-3">Pron&oacute;sticos operativos</h3>
                             <p>Accede al servicio operativo de pronósticos.</p>
                             <a class="btn btn-light fw-semibold mt-2" href="https://pronosticos.atmosfera.unam.mx/operativo/" target="_blank" rel="noopener noreferrer">Ver operativo <i class="bi bi-box-arrow-up-right ms-1"></i></a>
+                        </article>
+                    </div>
+					<div class="col-md-4">
+                        <article class="forecast-card">
+                            <i class="bi bi-activity forecast-icon" aria-hidden="true"></i>
+                            <h3 class="h4 mt-3">RUOA</h3>
+                            <p>Accede a la Red de Observatorios Atmosf&eacute;ricos</p>
+                            <a class="btn btn-light fw-semibold mt-2" href="https://ruoa.unam.mx/" target="_blank" rel="noopener noreferrer">RUOA <i class="bi bi-box-arrow-up-right ms-1"></i></a>
+                        </article>
+                    </div>
+					<div class="col-md-4">
+                        <article class="forecast-card">
+                            <i class="bi bi-activity forecast-icon" aria-hidden="true"></i>
+                            <h3 class="h4 mt-3">PEMBU</h3>
+                            <p>Programa de Estaciones Meteorol&oacute;gicas del Bachillerato Universitario</p>
+                            <a class="btn btn-light fw-semibold mt-2" href="https://pembu.atmosfera.unam.mx/" target="_blank" rel="noopener noreferrer">PEMBU <i class="bi bi-box-arrow-up-right ms-1"></i></a>
+                        </article>
+                    </div>
+					<div class="col-md-4">
+                        <article class="forecast-card">
+                            <i class="bi bi-activity forecast-icon" aria-hidden="true"></i>
+                            <h3 class="h4 mt-3">REMA</h3>
+                            <p>Accede a la Red Mexicana de Aerobiolog&iacute;a</p>
+                            <a class="btn btn-light fw-semibold mt-2" href="https://rema.atmosfera.unam.mx/" target="_blank" rel="noopener noreferrer">REMA <i class="bi bi-box-arrow-up-right ms-1"></i></a>
+                        </article>
+                    </div>
+					<div class="col-md-6">
+                        <article class="forecast-card">
+                            <i class="bi bi-activity forecast-icon" aria-hidden="true"></i>
+                            <h3 class="h4 mt-3">LANOT</h3>
+                            <p>Accede al servicio "Productos satelitales".</p>
+                            <a class="btn btn-light fw-semibold mt-2" href="https://satelites.atmosfera.unam.mx/" target="_blank" rel="noopener noreferrer">Producstos satelitales <i class="bi bi-box-arrow-up-right ms-1"></i></a>
+                        </article>
+                    </div>
+					<div class="col-md-6">
+                        <article class="forecast-card">
+                            <i class="bi bi-activity forecast-icon" aria-hidden="true"></i>
+                            <h3 class="h4 mt-3">UNIATMOS</h3>
+                            <p>Accede a UNIATMOS</p>
+                            <a class="btn btn-light fw-semibold mt-2" href="https://uniatmos.atmosfera.unam.mx/" target="_blank" rel="noopener noreferrer">UNIATMOS <i class="bi bi-box-arrow-up-right ms-1"></i></a>
                         </article>
                     </div>
                 </div>

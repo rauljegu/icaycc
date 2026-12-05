@@ -1,5 +1,35 @@
 <?php
 require_once __DIR__ . '/../config/config.php';
+$id = 2;
+$sql = "
+SELECT
+   s.nombre, s.descripcion,s.imagen,s.responsable
+FROM secretarias s
+
+LEFT JOIN personal p
+    ON p.id_personal = s.responsable
+
+WHERE s.id_secretarias = ?
+";
+
+$stmt = $pdo->prepare($sql);
+$stmt->execute([$id]);
+
+$secretarias = $stmt->fetch(PDO::FETCH_ASSOC);
+$sect="SELECT * FROM personal WHERE id_personal IN (SELECT responsable FROM secretarias WHERE id_secretarias = 2)";
+$stmt1 = $pdo->prepare($sect);
+$stmt1->execute();
+
+$sect = $stmt1->fetch(PDO::FETCH_ASSOC);
+
+if(isset($sect["grado_academico"])){
+	switch($sect["grado_academico"]){
+		case 'Doctorado'; $sect["grado_academico"] = "Dr(a)."; break;
+		case 'Maestria'; $sect["grado_academico"] = "Mtra.(o)."; break;
+		case 'Licenciatura'; $sect["grado_academico"] = "Lic."; break;
+		default: $sect["grado_academico"] = "";
+	}
+}
 ?>
 
 <div class="container py-5">
@@ -18,19 +48,7 @@ require_once __DIR__ . '/../config/config.php';
                 <div class="card-body" id="mision">
 
                     <p>
-                        La <b>Secretaría Administrativa</b> está integrada por los 
-						Departamentos de Bienes y Suministros, el Departamento de Presupuesto, 
-						el Departamento de Personal, y Servicios Generales.
-						<br>
-						Es la responsable de apoyar a la Dirección del Instituto 
-						de Ciencias de la Atmósfera y Cambio Climático en la
-						planeación, organización, ejecución, coordinación y 
-						supervisión de los recursos humanos, financieros, 
-						materiales tecnológicos, y servicios de apoyo que 
-						requieren las diferentes áreas que la integran, a fin de 
-						proporcionar oportunamente los servicios administrativos 
-						que se requieran para el desarrollo de las funciones 
-						sustantivas del Instituto.
+                        <?= nl2br(htmlspecialchars($secretarias['descripcion'])); ?>
                     </p>
 
                 </div>
@@ -49,7 +67,7 @@ require_once __DIR__ . '/../config/config.php';
                             d-flex align-items-center justify-content-center">
 
                     <img
-                        src="img/administrativa.jpg"
+                        src="img/<?=htmlspecialchars($secretarias['imagen']);?>"
                         class="img-fluid"
                         alt="Secretaría Administrativa"
                     >
@@ -197,6 +215,8 @@ require_once __DIR__ . '/../config/config.php';
 
                                     <div class="col-md-4">
 										<?php
+										
+										
 											$imagenSecretaria = __DIR__ . '/img/secretaria_adm.jpg';
 
 											if (file_exists($imagenSecretaria)) {
@@ -220,7 +240,7 @@ require_once __DIR__ . '/../config/config.php';
                                         <div class="card-body">
 
                                             <h3 class="card-title text-center">
-                                               Lic. Vanessa Ayala Perea
+                                               <?= htmlspecialchars($sect['grado_academico'] ?? '', ENT_QUOTES, 'UTF-8') ?> <?= ucwords(strtolower(htmlspecialchars($sect['nombre'] ?? '', ENT_QUOTES, 'UTF-8'))) ?>
                                             </h3>
 
                                             <hr>
@@ -229,21 +249,20 @@ require_once __DIR__ . '/../config/config.php';
 
                                                 <strong>Contacto:</strong><br>
 
-                                                Teléfono:
-                                                 56160859<br>
+                                               <p> Teléfono:
+                                                <?= htmlspecialchars($sect['telefono'] ?? '', ENT_QUOTES, 'UTF-8') ?></p>
 
-                                                Ext.
-                                                24065
-
-                                            </p>
+                                               <p>  Ext.
+                                               <?= htmlspecialchars($sect['extension'] ?? '', ENT_QUOTES, 'UTF-8') ?></p>
+												</p>
 
 
                                             <p class="card-text">
 
                                                 <strong>Correo:</strong><br>
 
-                                                <a href="mailto:vayala@atmosfera.unam.mx">
-                                                    vayala@atmosfera.unam.mx
+                                                <a href="mailto:<?= htmlspecialchars($sect['correo'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                                                    <?= htmlspecialchars($sect['correo'] ?? '', ENT_QUOTES, 'UTF-8') ?>
                                                 </a>
 
                                             </p>
@@ -404,7 +423,7 @@ require_once __DIR__ . '/../config/config.php';
 											cumplimiento de las funciones sustantivas del <i>Instituto de Ciencias de la Atmósfera y 
 											Cambio Climático</i>, en la perspectiva de una mejora continua.
 										</p>
-										<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2024/09/CS-01-Catalogo-de-servicios-ICAyCC-Personal-R05-2024-09-09.pdf"
+										<a href="<?= BASE_URL ?>wp-content/uploads/2024/09/CS-01-Catalogo-de-servicios-ICAyCC-Personal-R05-2024-09-09.pdf"
 												target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -451,7 +470,7 @@ require_once __DIR__ . '/../config/config.php';
                                         <div class="d-flex flex-wrap gap-2">
 
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2023/02/Solicitud-beca-Licenciatura-ICAyCC-240223.pdf"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2023/02/Solicitud-beca-Licenciatura-ICAyCC-240223.pdf"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -461,7 +480,7 @@ require_once __DIR__ . '/../config/config.php';
 
 
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2022/04/Carta-Compromiso-Licenciatura.pdf"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2022/04/Carta-Compromiso-Licenciatura.pdf"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -469,7 +488,7 @@ require_once __DIR__ . '/../config/config.php';
                                                 CARTA COMPROMISO
                                             </a>
 											<a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2022/09/1a-Reglas-Operacion-Licenciatura-ICAyCC-2022revACR.pdf"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2022/09/1a-Reglas-Operacion-Licenciatura-ICAyCC-2022revACR.pdf"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -523,7 +542,7 @@ require_once __DIR__ . '/../config/config.php';
                                         <div class="d-flex flex-wrap gap-2">
 
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2024/06/Solicitud-Beca-Fondo-Especial-10062024.pdf"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2024/06/Solicitud-Beca-Fondo-Especial-10062024.pdf"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -533,7 +552,7 @@ require_once __DIR__ . '/../config/config.php';
 
 
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2022/04/Formato_carta_compromiso-fondo-especial.pdf"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2022/04/Formato_carta_compromiso-fondo-especial.pdf"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -541,7 +560,7 @@ require_once __DIR__ . '/../config/config.php';
                                                 CARTA COMPROMISO
                                             </a>
 											<a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2022/09/2a-Reglas-operacion-Fondo-especial-IE-ICAyCC-2022revACR.pdf"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2022/09/2a-Reglas-operacion-Fondo-especial-IE-ICAyCC-2022revACR.pdf"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -590,7 +609,7 @@ require_once __DIR__ . '/../config/config.php';
                                         <div class="d-flex flex-wrap gap-2">
 
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2026/06/servicios-profesionales-ICAyCC-MG-rev.doc"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2026/06/servicios-profesionales-ICAyCC-MG-rev.doc"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -600,7 +619,7 @@ require_once __DIR__ . '/../config/config.php';
 
 
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2026/06/Salarios-asimilados-ICAyCC-MG-rev.doc"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2026/06/Salarios-asimilados-ICAyCC-MG-rev.doc"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -610,7 +629,7 @@ require_once __DIR__ . '/../config/config.php';
 
 
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2017/06/ejemplo_pagos_hon-asim.pdf"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2017/06/ejemplo_pagos_hon-asim.pdf"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -673,7 +692,7 @@ require_once __DIR__ . '/../config/config.php';
 											<li>Se entrega en la Secretaria Administrativa copia del expediente con el acuse de recibido de la Dirección.</li>
 											<li>Se pone a consideración del Consejo Consultivo Interno y del Consejo Técnico de la Investigación Científica (Ver calendario de reuniones).</li>
 										</ol>
-										<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2026/01/Licencia-Comisio%CC%81n-ICAyCC-MG.docx"
+										<a href="<?= BASE_URL ?>wp-content/uploads/2026/01/Licencia-Comisio%CC%81n-ICAyCC-MG.docx"
 												target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -727,7 +746,7 @@ require_once __DIR__ . '/../config/config.php';
                                         <div class="d-flex flex-wrap gap-2">
 
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2026/01/Trabajo-de-Campo-ICAyCC-MG.doc"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2026/01/Trabajo-de-Campo-ICAyCC-MG.doc"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -737,7 +756,7 @@ require_once __DIR__ . '/../config/config.php';
 
 
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2023/02/CA1123-FormatoDesignacionBenef1.pdf"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2023/02/CA1123-FormatoDesignacionBenef1.pdf"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -747,7 +766,7 @@ require_once __DIR__ . '/../config/config.php';
 										</div>
 											<p>Información para la cobertura del seguro de viaje por comisión oficial</p>
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2023/02/informacion-para-la-cobertura-del-seguro-de-viaje-por-comision-oficial.docx"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2023/02/informacion-para-la-cobertura-del-seguro-de-viaje-por-comision-oficial.docx"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -756,7 +775,7 @@ require_once __DIR__ . '/../config/config.php';
                                             </a>
 											<p>Solicitud de Autorización para Salida de Campo en contingencia COVID-19</p>
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2022/08/Salida-de-Campo-COVID-ICAYCC.docx"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2022/08/Salida-de-Campo-COVID-ICAYCC.docx"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -764,7 +783,7 @@ require_once __DIR__ . '/../config/config.php';
                                                 DESCARGAR FORMATO
                                             </a><p>Procedimiento para la solicitud de trabajo de campo</p>
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2022/02/ProcedimientoSolicitudTrabajoCampo.docx"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2022/02/ProcedimientoSolicitudTrabajoCampo.docx"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -814,7 +833,7 @@ require_once __DIR__ . '/../config/config.php';
                                         <div class="d-flex flex-wrap gap-2">
 
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2024/04/FORMATO-ADICIONALES_ICAyCC.xlsm"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2024/04/FORMATO-ADICIONALES_ICAyCC.xlsm"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -863,7 +882,7 @@ require_once __DIR__ . '/../config/config.php';
                                         <div class="d-flex flex-wrap gap-2">
 
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2022/09/formato_dgpu_practicas_de_campo.xls"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2022/09/formato_dgpu_practicas_de_campo.xls"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -1025,7 +1044,7 @@ require_once __DIR__ . '/../config/config.php';
 											usuarios y contribuir al cumplimiento de las funciones sustantivas del <b>Instituto de Ciencias
 											de la Atmósfera y Cambio Climático</b>, en la perspectiva de una mejora continua.
 										</p>
-										<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2024/09/CS-02-Catalogo-de-Servicios-ICAyCC-Presupuesto-R04_2024-09-09.pdf"
+										<a href="<?= BASE_URL ?>wp-content/uploads/2024/09/CS-02-Catalogo-de-Servicios-ICAyCC-Presupuesto-R04_2024-09-09.pdf"
 												target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -1078,7 +1097,7 @@ require_once __DIR__ . '/../config/config.php';
 											de <b>Presupuesto</b>. Este catálogo precisa quiénes son los usuarios y los requisitos que deben cubrir 
 											para que se les brinde el servicio; indica también cuándo y qué se entregará como servicio.
 										</p>
-										<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2025/09/Constancia-Situacio%CC%81n-Fiscal-UNAM-15-08-2025.pdf"
+										<a href="<?= BASE_URL ?>wp-content/uploads/2025/09/Constancia-Situacio%CC%81n-Fiscal-UNAM-15-08-2025.pdf"
 												target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -1201,7 +1220,7 @@ require_once __DIR__ . '/../config/config.php';
 											cumplimiento de las funciones sustantivas del <i>Instituto de Ciencias de la Atmósfera y 
 											Cambio Climático</i>, en la perspectiva de una mejora continua.
 										</p>
-										<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2024/09/CS-03-Catalogo-de-Servicios-ICAyCC-Bienes-y-Suministros-R02_2024-09-09.pdf"
+										<a href="<?= BASE_URL ?>wp-content/uploads/2024/09/CS-03-Catalogo-de-Servicios-ICAyCC-Bienes-y-Suministros-R02_2024-09-09.pdf"
 												target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -1244,7 +1263,7 @@ require_once __DIR__ . '/../config/config.php';
 										solicitar materiales o equipos con características específicas al área de Bienes y Suministros, 
 										con la finalidad de realizar la compra de los mismos.
 										</p>
-										<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2018/02/SOLICITUD-INTERNA-DE-COMPRA-7.xlsm"
+										<a href="<?= BASE_URL ?>wp-content/uploads/2018/02/SOLICITUD-INTERNA-DE-COMPRA-7.xlsm"
 												target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -1282,7 +1301,7 @@ require_once __DIR__ . '/../config/config.php';
 								>
 									<div class="accordion-body">										
 										<p>Formato destinado para solicitar bienes de uso recurrente que se encuentran en el almacén.</p>
-										<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2021/12/F01-PBS-0201-Vale-de-salida-de-almac%C3%A9n.xls"
+										<a href="<?= BASE_URL ?>wp-content/uploads/2021/12/F01-PBS-0201-Vale-de-salida-de-almac%C3%A9n.xls"
 												target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -1323,7 +1342,7 @@ require_once __DIR__ . '/../config/config.php';
 											para solicitar reasignación de los mismos cuando éstos han cambiado de responsable.
 										</p>
 										<p>Solicitud de baja o actualización de bienes inventariables.</p>
-										<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2025/09/F01-PBS-0302-Solicitud-de-baja-o-actualizacio%CC%81n-de-bienes-inventariables.xlsx"
+										<a href="<?= BASE_URL ?>wp-content/uploads/2025/09/F01-PBS-0302-Solicitud-de-baja-o-actualizacio%CC%81n-de-bienes-inventariables.xlsx"
 												target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -1359,7 +1378,7 @@ require_once __DIR__ . '/../config/config.php';
 									data-bs-parent="#accordionBienes"
 								>
 									<div class="accordion-body">																			
-										<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2018/02/ABASTECIMIENTO-4.xlsm"
+										<a href="<?= BASE_URL ?>wp-content/uploads/2018/02/ABASTECIMIENTO-4.xlsm"
 												target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -1395,7 +1414,7 @@ require_once __DIR__ . '/../config/config.php';
 									data-bs-parent="#accordionBienes"
 								>
 									<div class="accordion-body">																			
-										<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2018/02/ABASTECIMIENTO-4.xlsm"
+										<a href="<?= BASE_URL ?>wp-content/uploads/2018/02/ABASTECIMIENTO-4.xlsm"
 												target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -1431,7 +1450,7 @@ require_once __DIR__ . '/../config/config.php';
 									data-bs-parent="#accordionBienes"
 								>
 									<div class="accordion-body">																			
-										<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2024/01/carta-de-inexistencia.pdf"
+										<a href="<?= BASE_URL ?>wp-content/uploads/2024/01/carta-de-inexistencia.pdf"
 												target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -1487,7 +1506,7 @@ require_once __DIR__ . '/../config/config.php';
 									data-bs-parent="#accordionGenerales"
 								>
 									<div class="accordion-body">																			
-										<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2021/12/F01-PSG-0101-Solicitud-%C3%BAnica-de-servicios.xls"
+										<a href="<?= BASE_URL ?>wp-content/uploads/2021/12/F01-PSG-0101-Solicitud-%C3%BAnica-de-servicios.xls"
 												target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -1548,7 +1567,7 @@ require_once __DIR__ . '/../config/config.php';
 											otorgar un servicio satisfactorio, para contribuir al cumplimiento de las funciones sustantivas
 											del <b>Instituto de Ciencias de la Atmósfera y Cambio Climático</b>, en la perspectiva de una mejora continua.
 										</p>
-										<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2024/09/CS-04-Catalogo-de-Servicios-ICAyCC-Servs-Grales-R03_2024-09-09.pdf"
+										<a href="<?= BASE_URL ?>wp-content/uploads/2024/09/CS-04-Catalogo-de-Servicios-ICAyCC-Servs-Grales-R03_2024-09-09.pdf"
 												target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -1586,7 +1605,7 @@ require_once __DIR__ . '/../config/config.php';
 									data-bs-parent="#accordionGenerales"
 								>
 									<div class="accordion-body">																			
-										<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2021/12/F01-PSG-0101-Solicitud-%C3%BAnica-de-servicios.xls"
+										<a href="<?= BASE_URL ?>wp-content/uploads/2021/12/F01-PSG-0101-Solicitud-%C3%BAnica-de-servicios.xls"
 												target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"

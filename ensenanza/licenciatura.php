@@ -62,7 +62,7 @@ $lic = $stmt->fetch(PDO::FETCH_ASSOC);
 					<div class="card-body d-flex flex-column justify-content-center align-items-center text-center card-fondo-medium">
 						<h2 class="card-title"><i class="bi bi-card-checklist"></i></h2><br>
 						<p><?=htmlspecialchars($lic['plan']);?></p>
-						<a href="http://oferta.unam.mx/planestudios/Ciencias_Tierra_ENCiT_Plan_estudios.pdf"
+						<a href="https://www.encit.unam.mx/licenciaturas/ciencias-tierra"
 							target="_blank"
 							rel="noopener noreferrer"
 							class="btn btn-primary boton-fondo-verde"
@@ -81,7 +81,7 @@ $lic = $stmt->fetch(PDO::FETCH_ASSOC);
 					<div class="card-body d-flex flex-column justify-content-center align-items-center text-center card-fondo-verde">
 						<h2 class="card-title">	<i class="bi bi-mortarboard"></i></h2><br>
 						<p><?=htmlspecialchars($lic['licenciatura']);?></p>
-						<a href="http://oferta.unam.mx/ciencias-de-la-tierra.html"
+						<a href="https://www.encit.unam.mx/licenciaturas/ciencias-tierra"
 							target="_blank"
 							rel="noopener noreferrer"
 							class="btn btn-primary boton-fondo-verde"
@@ -97,7 +97,7 @@ $lic = $stmt->fetch(PDO::FETCH_ASSOC);
 					<div class="card-body d-flex flex-column justify-content-center align-items-center text-center card-fondo-medium">
 						<h2 class="card-title">	<i class="bi bi-geo-alt"></i></h2><br>
 						<p><?=htmlspecialchars($lic['licenciatura']);?></p>
-						<a href="http://www.encit.unam.mx/informacion-general"
+						<a href="https://www.encit.unam.mx/licenciaturas/ciencias-tierra"
 							target="_blank"
 							rel="noopener noreferrer"
 							class="btn btn-primary boton-fondo-verde"

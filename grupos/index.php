@@ -14,22 +14,14 @@ require_once __DIR__ . '/../config/config.php';
 
     <?php
 
-    $sql = "
-    SELECT
-        g.id_grupo,
-		g.sitio,
-        g.nombre,
-        COUNT(ig.id_investigador) AS integrantes
-    FROM grupos g
+   //$sql = "SELECT g.id_grupo, g.sitio, g.nombre, COUNT(ig.id_investigador) AS integrantes FROM grupos g LEFT JOIN investigador_grupo ig ON ig.id_grupo = g.id_grupo WHERE rol != 'administrativo' AND g.activo = 1 GROUP BY g.id_grupo, g.nombre ORDER BY g.nombre"; 
+	$sql = "SELECT g.id_grupo, g.sitio, g.nombre, COUNT(ig.id_investigador) AS integrantes
+	FROM grupos g
 
-    LEFT JOIN investigador_grupo ig
-        ON ig.id_grupo = g.id_grupo
-	WHERE rol != 'administrativo'
-    GROUP BY
-        g.id_grupo,
-        g.nombre
-
-    ORDER BY g.nombre
+	LEFT JOIN investigador_grupo ig	ON ig.id_grupo = g.id_grupo AND ig.rol != 'administrativo'
+	WHERE g.activo = 1
+	GROUP BY g.id_grupo, g.sitio, g.nombre
+	ORDER BY g.nombre;
     ";
 
     $stmt = $pdo->query($sql);

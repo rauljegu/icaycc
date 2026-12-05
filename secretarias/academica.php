@@ -1,7 +1,180 @@
 <?php
 require_once __DIR__ . '/../config/config.php';
-?>
 
+/* =====================================================
+ * SECRETARÍA ACADÉMICA
+ * ===================================================== */
+
+$idSecretariaAcademica = 1;
+
+/* Función local para escapar información */
+$academicaEscapar = static function ($valor): string {
+    return htmlspecialchars(
+        (string)($valor ?? ''),
+        ENT_QUOTES,
+        'UTF-8'
+    );
+};
+
+/* -----------------------------------------
+ * DESCRIPCIÓN Y FOTOGRAFÍA INSTITUCIONAL
+ * ----------------------------------------- */
+
+$sqlSecretaria = "
+    SELECT
+        id_secretarias,
+        nombre,
+        descripcion,
+        imagen
+    FROM secretarias
+    WHERE id_secretarias = ?
+      AND activo = 1
+    LIMIT 1
+";
+
+$stmtSecretaria = $pdo->prepare($sqlSecretaria);
+$stmtSecretaria->execute([$idSecretariaAcademica]);
+
+$datosSecretaria = $stmtSecretaria->fetch(PDO::FETCH_ASSOC) ?: [];
+
+$descripcionSecretaria = $datosSecretaria['descripcion'] ?? '';
+
+$archivoImagenSecretaria = basename(
+    $datosSecretaria['imagen'] ?? ''
+);
+
+$rutaImagenSecretaria = __DIR__ . '/img/' . $archivoImagenSecretaria;
+
+if (
+    $archivoImagenSecretaria !== '' &&
+    is_file($rutaImagenSecretaria)
+) {
+    $imagenInstitucional = BASE_URL .
+        'secretarias/img/' .
+        rawurlencode($archivoImagenSecretaria);
+} else {
+    $imagenInstitucional = BASE_URL . 'assets/img/avatar.png';
+}
+
+/* -----------------------------------------
+ * RESPONSABLE Y ASISTENTE
+ * ----------------------------------------- */
+
+$sqlPersonalSecretaria = "
+    SELECT
+        ps.rol,
+        p.id_personal,
+        p.nombre,
+        p.correo,
+        p.telefono,
+        p.extension,
+        p.foto,
+        p.grado_academico
+    FROM personal_secretarias ps
+    INNER JOIN personal p
+        ON p.id_personal = ps.id_personal
+    WHERE ps.id_secretarias = ?
+      AND (
+            ps.rol = 'responsable'
+            OR p.cargo = 4
+          )
+      AND p.activo = 1
+    ORDER BY
+        CASE
+            WHEN ps.rol = 'responsable' THEN 1
+            ELSE 2
+        END,
+        p.nombre
+";
+
+$stmtPersonalSecretaria = $pdo->prepare($sqlPersonalSecretaria);
+$stmtPersonalSecretaria->execute([$idSecretariaAcademica]);
+$personalSecretaria = $stmtPersonalSecretaria->fetchAll(PDO::FETCH_ASSOC);
+
+$responsableSecretaria = null;
+$asistenteSecretaria = null;
+
+foreach ($personalSecretaria as $persona) {
+
+    if (
+        $persona['rol'] === 'responsable' &&
+        $responsableSecretaria === null
+    ) {
+        $responsableSecretaria = $persona;
+    }
+
+    if (
+        $persona['rol'] === 'administrativo' &&
+        $asistenteSecretaria === null
+    ) {
+        $asistenteSecretaria = $persona;
+    }
+}
+
+/* -----------------------------------------
+ * ACTAS DEL CONSEJO INTERNO
+ * ----------------------------------------- */
+
+$sqlAniosActas = "
+    SELECT
+        id_anio,
+        anio,
+        titulo,
+        orden
+    FROM academica_actas_anuales
+    WHERE activo = 1
+    ORDER BY orden ASC, anio DESC
+";
+
+$stmtAniosActas = $pdo->query($sqlAniosActas);
+$aniosActas = $stmtAniosActas->fetchAll(PDO::FETCH_ASSOC);
+
+$sqlActas = "
+    SELECT
+        id_acta,
+        id_anio,
+        titulo_boton,
+        archivo,
+        ruta,
+        orden
+    FROM academica_actas
+    WHERE activo = 1
+    ORDER BY orden ASC, id_acta ASC
+";
+
+$stmtActas = $pdo->query($sqlActas);
+$actasRegistradas = $stmtActas->fetchAll(PDO::FETCH_ASSOC);
+
+$actasPorAnio = [];
+
+foreach ($actasRegistradas as $acta) {
+    $actasPorAnio[$acta['id_anio']][] = $acta;
+}
+
+/* -----------------------------------------
+ * FOTOGRAFÍAS DEL PERSONAL
+ * ----------------------------------------- */
+
+$academicaObtenerFoto = static function (?string $foto): string {
+
+    if (!empty($foto)) {
+
+        $nombreArchivo = basename($foto);
+
+        $rutaFisica = __DIR__ .
+            '/../investigadores/img/' .
+            $nombreArchivo;
+
+        if (is_file($rutaFisica)) {
+            return BASE_URL .
+                'investigadores/img/' .
+                rawurlencode($nombreArchivo);
+        }
+    }
+
+    return BASE_URL . 'assets/img/avatar.png';
+};
+?>
 <div class="container py-5">
 
     <h1 class="mb-4">
@@ -15,22 +188,21 @@ require_once __DIR__ . '/../config/config.php';
 
             <div class="card shadow-sm h-100">
 
-                <div class="card-body" id="mision">
+              
 
-                    <p>
-                        La <b>Secretaría Académica</b> atiende asuntos
-                        académico-administrativos del personal académico del
-                        Instituto de Ciencias de la Atmósfera y Cambio Climático,
-                        tales como contratos, concursos y promociones, además de
-                        gestionar ante las instancias correspondientes
-                        (Consejo Técnico de la Investigación Científica y
-                        Dirección General de Asuntos del Personal Académico)
-                        lo relacionado con el ejercicio de los derechos y
-                        obligaciones de los académicos estipulados en el
-                        Estatuto del Personal Académico.
-                    </p>
+				<div class="card-body" id="mision">
 
-                </div>
+					<?php if (!empty($descripcionSecretaria)): ?>
+
+					<p>
+						<?= nl2br($academicaEscapar($descripcionSecretaria)); ?>
+					</p>
+
+					<?php endif; ?>
+
+				</div>
+
+                
 
             </div>
 
@@ -46,10 +218,10 @@ require_once __DIR__ . '/../config/config.php';
                             d-flex align-items-center justify-content-center">
 
                     <img
-                        src="img/academica.jpg"
-                        class="img-fluid"
-                        alt="Secretaría Académica"
-                    >
+    src="<?= $academicaEscapar($imagenInstitucional); ?>"
+    class="img-fluid"
+    alt="Secretaría Académica"
+>
 
                 </div>
 
@@ -230,139 +402,192 @@ require_once __DIR__ . '/../config/config.php';
                         <div class="d-grid gap-4">
 
 
-                            <!-- CARD 1 -->
-                            <div class="card shadow-sm">
+                        <!-- ==========================================
+     RESPONSABLE DE LA SECRETARÍA ACADÉMICA
+=========================================== -->
 
-                                <div class="row g-0">
+<?php if ($responsableSecretaria !== null): ?>
 
-                                    <div class="col-md-4">
+    <div class="card shadow-sm">
 
-                                        <?php
-											$imagenSecretaria = __DIR__ . '/img/secretaria_aca.jpg';
+        <div class="row g-0">
 
-											if (file_exists($imagenSecretaria)) {
-												$imagenSecretaria = 'img/secretaria_aca.jpg';
-											} else {
-												$imagenSecretaria = BASE_URL . 'assets/img/avatar.png';
-											}
-											?>
+            <div class="col-md-4">
 
-											<img 
-												src="<?= $imagenSecretaria ?>" 
-												class="img-fluid rounded-start w-100 h-100 object-fit-cover" 
-												alt="Secretaría Académica"
-											>
+                <img
+                    src="<?= $academicaEscapar(
+                        $academicaObtenerFoto($responsableSecretaria['foto'])
+                    ); ?>"
+                    class="img-fluid rounded-start w-100 h-100 object-fit-cover"
+                    alt="Responsable de la Secretaría Académica"
+                >
 
-                                    </div>
+            </div>
 
+            <div class="col-md-8">
 
-                                    <div class="col-md-8">
+                <div class="card-body">
 
-                                        <div class="card-body">
+                    <h3 class="card-title text-center">
+                        Responsable
+                    </h3>
 
-                                            <h3 class="card-title text-center">
-                                                Dra. Dara Salcedo
-                                            </h3>
+                    <hr>
 
-                                            <hr>
+                    <p class="card-text">
 
-                                            <p class="card-text">
+                        <strong>
+                            <?= $academicaEscapar($responsableSecretaria['nombre']); ?>
+                        </strong>
 
-                                                <strong>Contacto:</strong><br>
+                        <?php if (!empty($responsableSecretaria['grado_academico'])): ?>
+                            <br>
+                            <?= $academicaEscapar($responsableSecretaria['grado_academico']); ?>
+                        <?php endif; ?>
 
-                                                Teléfono:
-                                                (55) 5622 4059<br>
+                    </p>
 
-                                                Fax:
-                                                (52) (55) 5622 5009
+                    <?php if (
+                        !empty($responsableSecretaria['telefono']) ||
+                        !empty($responsableSecretaria['extension'])
+                    ): ?>
 
-                                            </p>
+                        <p class="card-text">
 
+                            <strong>Contacto:</strong><br>
 
-                                            <p class="card-text">
+                            <?php if (!empty($responsableSecretaria['telefono'])): ?>
+                                Teléfono:
+                                <?= $academicaEscapar($responsableSecretaria['telefono']); ?>
+                                <br>
+                            <?php endif; ?>
 
-                                                <strong>Correo:</strong><br>
+                            <?php if (!empty($responsableSecretaria['extension'])): ?>
+                                Ext.:
+                                <?= $academicaEscapar($responsableSecretaria['extension']); ?>
+                            <?php endif; ?>
 
-                                                <a href="mailto:secretaria_academica@atmosfera.unam.mx">
-                                                    secretaria_academica@atmosfera.unam.mx
-                                                </a>
+                        </p>
 
-                                            </p>
+                    <?php endif; ?>
 
-                                        </div>
+                    <?php if (!empty($responsableSecretaria['correo'])): ?>
 
-                                    </div>
+                        <p class="card-text">
 
-                                </div>
+                            <strong>Correo:</strong><br>
 
-                            </div>
+                            <a href="mailto:<?= $academicaEscapar($responsableSecretaria['correo']); ?>">
+                                <?= $academicaEscapar($responsableSecretaria['correo']); ?>
+                            </a>
 
+                        </p>
 
-                            <!-- CARD 2 -->
-                            <div class="card shadow-sm">
+                    <?php endif; ?>
 
-                                <div class="row g-0">
+                </div>
 
-                                    <div class="col-md-4">
-									<?php
-											$imagenAsistenteSecretaria = __DIR__ . '/img/secretaria_asi_aca.jpg';
+            </div>
 
-											if (file_exists($imagenSecretaria)) {
-												$imagenAsistenteSecretaria = 'img/secretaria_asi_aca.jpg';
-											} else {
-												$imagenAsistenteSecretaria = BASE_URL . 'assets/img/avatar.png';
-											}
-											?>
+        </div>
 
-                                        <img
-                                            src="<?= $imagenAsistenteSecretaria ?>"
-                                            class="img-fluid rounded-start
-                                                   w-100 h-100 object-fit-cover"
-                                            alt="Asistente de la Secretaría Académica"
-                                        >
+    </div>
 
-                                    </div>
-
-
-                                    <div class="col-md-8">
-
-                                        <div class="card-body">
-
-                                            <h3 class="card-title text-center">
-                                                Asistente
-                                            </h3>
-
-                                            <hr>
-
-                                            <p class="card-text">
-
-                                                <strong>
-                                                    Mtra. Erika Martínez Salgado
-                                                </strong><br>
-
-                                                Ext.: 24063
-
-                                            </p>
+<?php endif; ?>
 
 
-                                            <p class="card-text">
+<!-- ==========================================
+     ASISTENTE DE LA SECRETARÍA ACADÉMICA
+=========================================== -->
 
-                                                <strong>Correo:</strong><br>
+<?php if ($asistenteSecretaria !== null): ?>
 
-                                                <a href="mailto:ejecutiva_academica@atmosfera.unam.mx">
-                                                    ejecutiva_academica@atmosfera.unam.mx
-                                                </a>
+    <div class="card shadow-sm">
 
-                                            </p>
+        <div class="row g-0">
 
-                                        </div>
+            <div class="col-md-4">
 
-                                    </div>
+                <img
+                    src="<?= $academicaEscapar(
+                        $academicaObtenerFoto($asistenteSecretaria['foto'])
+                    ); ?>"
+                    class="img-fluid rounded-start w-100 h-100 object-fit-cover"
+                    alt="Asistente de la Secretaría Académica"
+                >
 
-                                </div>
+            </div>
 
-                            </div>
+            <div class="col-md-8">
 
+                <div class="card-body">
+
+                    <h3 class="card-title text-center">
+                        Asistente
+                    </h3>
+
+                    <hr>
+
+                    <p class="card-text">
+
+                        <strong>
+                            <?= $academicaEscapar($asistenteSecretaria['nombre']); ?>
+                        </strong>
+
+                        <?php if (!empty($asistenteSecretaria['grado_academico'])): ?>
+                            <br>
+                            <?= $academicaEscapar($asistenteSecretaria['grado_academico']); ?>
+                        <?php endif; ?>
+
+                    </p>
+
+                    <?php if (
+                        !empty($asistenteSecretaria['telefono']) ||
+                        !empty($asistenteSecretaria['extension'])
+                    ): ?>
+
+                        <p class="card-text">
+
+                            <strong>Contacto:</strong><br>
+
+                            <?php if (!empty($asistenteSecretaria['telefono'])): ?>
+                                Teléfono:
+                                <?= $academicaEscapar($asistenteSecretaria['telefono']); ?>
+                                <br>
+                            <?php endif; ?>
+
+                            <?php if (!empty($asistenteSecretaria['extension'])): ?>
+                                Ext.:
+                                <?= $academicaEscapar($asistenteSecretaria['extension']); ?>
+                            <?php endif; ?>
+
+                        </p>
+
+                    <?php endif; ?>
+
+                    <?php if (!empty($asistenteSecretaria['correo'])): ?>
+
+                        <p class="card-text">
+
+                            <strong>Correo:</strong><br>
+
+                            <a href="mailto:<?= $academicaEscapar($asistenteSecretaria['correo']); ?>">
+                                <?= $academicaEscapar($asistenteSecretaria['correo']); ?>
+                            </a>
+
+                        </p>
+
+                    <?php endif; ?>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+<?php endif; ?>
                         </div>
 
                     </div>
@@ -3469,58 +3694,80 @@ require_once __DIR__ . '/../config/config.php';
                             </div>
 							
 							<!-- Actas CI -->
-                            <div class="accordion-item">
+                           <!-- ==========================================
+     ACTAS DEL CONSEJO INTERNO
+=========================================== -->
 
-                                <h2
-                                    class="accordion-header"
-                                    id="headingActasCI"
-                                >
+<?php foreach ($aniosActas as $anioActa): ?>
 
-                                    <button
-                                        class="accordion-button collapsed"
-                                        type="button"
-                                        data-bs-toggle="collapse"
-                                        data-bs-target="#collapseActasCI"
-                                        aria-expanded="false"
-                                        aria-controls="collapseActasCI"
-                                    >
-                                        Actas del Consejo Interno <?=date("Y")?>
-                                    </button>
+    <?php
+        $idAnio = (int)$anioActa['id_anio'];
+        $actasAnio = $actasPorAnio[$idAnio] ?? [];
+    ?>
 
-                                </h2>
+    <div class="accordion-item">
 
+        <h2
+            class="accordion-header"
+            id="headingActasAnio_<?= $idAnio; ?>"
+        >
 
-                                <div
-                                    id="collapseActasCI"
-                                    class="accordion-collapse collapse"
-                                    aria-labelledby="headingActasCI"
-                                    data-bs-parent="#accordionColegiados"
-                                >
+            <button
+                class="accordion-button collapsed"
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#collapseActasAnio_<?= $idAnio; ?>"
+                aria-expanded="false"
+                aria-controls="collapseActasAnio_<?= $idAnio; ?>"
+            >
+                <?= $academicaEscapar($anioActa['titulo']); ?>
+            </button>
 
-                                    <div class="accordion-body">
+        </h2>
 
-                                        <div class="d-flex flex-wrap gap-2">
+        <div
+            id="collapseActasAnio_<?= $idAnio; ?>"
+            class="accordion-collapse collapse"
+            aria-labelledby="headingActasAnio_<?= $idAnio; ?>"
+            data-bs-parent="#accordionColegiados"
+        >
 
-                                            <a
-                                                href="https://www.atmosfera.unam.mx/secretaria-academica/#cuerpos-colegiados"
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                class="btn btn-primary boton-fondo-verde"
-                                            >
-                                                DESCARGAR ACTA
-                                            </a>
+            <div class="accordion-body">
 
+                <?php if (!empty($actasAnio)): ?>
 
-                                         
+                    <div class="d-flex flex-wrap gap-2">
 
-                                        </div>
+                        <?php foreach ($actasAnio as $acta): ?>
 
-                                    </div>
+                            <a
+                                href="<?= $academicaEscapar($acta['ruta']); ?>"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="btn btn-primary boton-fondo-verde"
+                            >
+                                <?= $academicaEscapar($acta['titulo_boton']); ?>
+                            </a>
 
-                                </div>
+                        <?php endforeach; ?>
 
-                            </div>
-							
+                    </div>
+
+                <?php else: ?>
+
+                    <p class="mb-0">
+                        No hay actas disponibles para este año.
+                    </p>
+
+                <?php endif; ?>
+
+            </div>
+
+        </div>
+
+    </div>
+
+<?php endforeach; ?>
 							<!-- Actas CI ANTERIORS -->
                             <div class="accordion-item">
 

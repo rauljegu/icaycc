@@ -1,11 +1,41 @@
 <?php
 require_once __DIR__ . '/../config/config.php';
+$id = 3;
+$sql = "
+SELECT *
+FROM secretarias
+WHERE id_secretarias = ?
+";
+
+$stmt = $pdo->prepare($sql);
+$stmt->execute([$id]);
+
+$sec = $stmt->fetch(PDO::FETCH_ASSOC);
+
+$sect="SELECT * FROM personal WHERE id_personal IN (SELECT responsable FROM secretarias WHERE id_secretarias = 3)";
+$stmt1 = $pdo->prepare($sect);
+$stmt1->execute();
+
+$sect = $stmt1->fetch(PDO::FETCH_ASSOC);
+
+if(isset($sect["grado_academico"])){
+	switch($sect["grado_academico"]){
+		case 'Doctorado'; $sect["grado_academico"] = "Dr(a)."; break;
+		case 'Maestria'; $sect["grado_academico"] = "Mtra.(o)."; break;
+		case 'Licenciatura'; $sect["grado_academico"] = "Lic."; break;
+		default: $sect["grado_academico"] = "";
+	}
+}
 ?>
 
 <div class="container py-5">
 
     <h1 class="mb-4">
-        Secretar&iacute;a T&eacute;cnica
+        Secretar&iacute;a  <?= nl2br(htmlspecialchars(
+                            $sec['nombre'] ?? '',
+                            ENT_QUOTES,
+                            'UTF-8'
+                        )) ?>
     </h1>
 
     <div class="row g-4">
@@ -16,24 +46,14 @@ require_once __DIR__ . '/../config/config.php';
             <div class="card shadow-sm h-100">
 
                 <div class="card-body" id="mision">
-
-                    <p>
-                        Las funciones de la <b>Secretaría T&eacute;cnica</b> se concentran
-						en atender, coordinar y supervisar las actividades relacionadas con 
-						el apoyo técnico que requiere el personal académico y administrativo
-						para el desarrollo de sus actividades, así como verificar el buen 
-						funcionamiento de los equipos de los laboratorios de investigación y 
-						el de cómputo básico y de alto rendimiento.
-						<br>
-						Llevar control de los eventos que se realizan en el auditorio, 
-						en la sala de videoconferencias y en los salones de clase.
-						<br>
-						Desarrollar y dar seguimiento a los proyectos y necesidades de 
-						reacondicionamientos, rehabilitaciones y construcción de nuevos
-						espacios de trabajo que surgen de las necesidades a corto y 
-						mediano plazo. Revisar lineamientos, políticas y disposiciones 
-						normativas institucionales y del propio Instituto.
-                    </p>
+					<p>
+					 <?= nl2br(htmlspecialchars(
+                            $sec['descripcion'] ?? '',
+                            ENT_QUOTES,
+                            'UTF-8'
+                        )) ?>
+					</p>
+					
 
                 </div>
 
@@ -51,7 +71,11 @@ require_once __DIR__ . '/../config/config.php';
                             d-flex align-items-center justify-content-center">
 
                     <img
-                        src="img/tecnica.jpg"
+                        src="img/<?= nl2br(htmlspecialchars(
+                            $sec['imagen'] ?? '',
+                            ENT_QUOTES,
+                            'UTF-8'
+                        )) ?>"
                         class="img-fluid"
                         alt="Secretaría técnica"
                     >
@@ -217,13 +241,35 @@ require_once __DIR__ . '/../config/config.php';
                                 <div class="row g-0">
 
                                     <div class="col-md-4">
+										 <?php
+											$foto = trim($sect['foto'] ?? '');
 
-                                        <img
-                                            src="<?= BASE_URL ?>assets/img/secretaria_tec.jpg"
-                                            class="img-fluid rounded-start
+											// Imagen predeterminada
+											$imagen = BASE_URL . 'assets/img/avatar.png';
+
+											if ($foto !== '') {
+
+												$nombreArchivo = basename($foto);
+
+												// Ruta física
+												$rutaFisica = __DIR__ . '/img/' . $nombreArchivo;
+
+												if (is_file($rutaFisica)) {
+
+													// Ruta para el navegador
+													$imagen = BASE_URL . 'secretarias/img/'
+															. rawurlencode($nombreArchivo);
+												}
+											}
+											?>
+					<img
+                        src="<?= htmlspecialchars($imagen, ENT_QUOTES, 'UTF-8') ?>"
+                        class="img-fluid rounded-start
                                                    w-100 h-100 object-fit-cover"
-                                            alt="Secretaría Técnica"
-                                        >
+                        style=" object-fit:cover;"
+                        alt="<?= htmlspecialchars($sect['nombre'] ?? 'Secretaria', ENT_QUOTES, 'UTF-8') ?>"
+                    >											
+                                 
 
                                     </div>
 
@@ -233,16 +279,18 @@ require_once __DIR__ . '/../config/config.php';
                                         <div class="card-body">
 
                                             <h3 class="card-title text-center">
-                                               Dra. Norma González López
+                                               <?= htmlspecialchars($sect['grado_academico'] ?? '', ENT_QUOTES, 'UTF-8') ?> <?= htmlspecialchars($sect['nombre'] ?? '', ENT_QUOTES, 'UTF-8') ?>
                                             </h3>
 
                                             <hr>
 
                                             <p class="card-text">
 
-                                                <strong>Contacto:</strong><br>
-
-                                               Tel. 56224061 <br> 55 56 224800 <br> Ext. 81994
+                                               <p> <strong>Contacto:</strong><br>
+												<?= htmlspecialchars($sect['telefono'] ?? '', ENT_QUOTES, 'UTF-8') ?>
+												<p><strong>Extensión:</strong><br></p>
+												<?= htmlspecialchars($sect['extension'] ?? '', ENT_QUOTES, 'UTF-8') ?></p>
+													
 
                                             </p>
 
@@ -251,8 +299,8 @@ require_once __DIR__ . '/../config/config.php';
 
                                                 <strong>Correo:</strong><br>
 
-                                                <a href="mailto:secretaria_tecnica@atmosfera.unam.mx">
-                                                    secretaria_tecnica@atmosfera.unam.mx
+                                                <a href="mailto:<?= htmlspecialchars($sect['correo'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                                                   <?= htmlspecialchars($sect['correo'] ?? '', ENT_QUOTES, 'UTF-8') ?>
                                                 </a>
 
                                             </p>
@@ -285,7 +333,7 @@ require_once __DIR__ . '/../config/config.php';
                             <!-- CARD 1 -->
                             <div class="card shadow-sm">
                                 <div class="row g-0">
-									<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2025/09/F01-PBS-0302-Solicitud-de-baja-o-actualizacio%CC%81n-de-bienes-inventariables.xlsx"
+									<a href="<?= BASE_URL ?>wp-content/uploads/2025/09/F01-PBS-0302-Solicitud-de-baja-o-actualizacio%CC%81n-de-bienes-inventariables.xlsx"
 												target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -349,7 +397,7 @@ require_once __DIR__ . '/../config/config.php';
                                         <div class="d-flex flex-wrap gap-2">
 
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2017/06/MANUAL_RECOLECCION-DE-RESIDUOS.pdf"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2017/06/MANUAL_RECOLECCION-DE-RESIDUOS.pdf"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -399,7 +447,7 @@ require_once __DIR__ . '/../config/config.php';
                                         <div class="d-flex flex-wrap gap-2">
 
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2017/10/Gu%C3%ADa-t%C3%A9cnica-de-acci%C3%B3n-para-residuos-biol%C3%B3gicos-2012-1.pdf"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2017/10/Gu%C3%ADa-t%C3%A9cnica-de-acci%C3%B3n-para-residuos-biol%C3%B3gicos-2012-1.pdf"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -449,7 +497,7 @@ require_once __DIR__ . '/../config/config.php';
                                         <div class="d-flex flex-wrap gap-2">
 
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2017/10/Gu%C3%ADa-t%C3%A9cnica-de-acci%C3%B3n-para-residuos-qu%C3%ADmicos-2012-2.pdf"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2017/10/Gu%C3%ADa-t%C3%A9cnica-de-acci%C3%B3n-para-residuos-qu%C3%ADmicos-2012-2.pdf"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -499,7 +547,7 @@ require_once __DIR__ . '/../config/config.php';
                                         <div class="d-flex flex-wrap gap-2">
 
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2017/06/Etiqueta-solicitud-de-tratamiento-de-disposicion.pdf"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2017/06/Etiqueta-solicitud-de-tratamiento-de-disposicion.pdf"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -549,7 +597,7 @@ require_once __DIR__ . '/../config/config.php';
                                         <div class="d-flex flex-wrap gap-2">
 
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2017/06/Etiqueta-de-residuos-Quimicos.pdf"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2017/06/Etiqueta-de-residuos-Quimicos.pdf"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -599,7 +647,7 @@ require_once __DIR__ . '/../config/config.php';
                                         <div class="d-flex flex-wrap gap-2">
 
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2017/06/Etiqueta-de-residuo-biologicos-infeccioso.pdf"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2017/06/Etiqueta-de-residuo-biologicos-infeccioso.pdf"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -649,7 +697,7 @@ require_once __DIR__ . '/../config/config.php';
                                         <div class="d-flex flex-wrap gap-2">
 
                                             <a
-                                                href="https://www.atmosfera.unam.mx/wp-content/uploads/2017/06/Etiqueta-de-aceptacion-de-residuos-1.pdf"
+                                                href="<?= BASE_URL ?>wp-content/uploads/2017/06/Etiqueta-de-aceptacion-de-residuos-1.pdf"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"
@@ -686,7 +734,7 @@ require_once __DIR__ . '/../config/config.php';
                             <div class="card shadow-sm">
                                 <div class="row g-0">
 								<p>Reglamento de Caseta y Plataforma de Onstrumentaci&oacute;n RUOA </p>
-									<a href="https://www.atmosfera.unam.mx/wp-content/uploads/2023/09/Reglamento_plataforma_instrumentacion_ICAyCC.pdf"
+									<a href="<?= BASE_URL ?>wp-content/uploads/2023/09/Reglamento_plataforma_instrumentacion_ICAyCC.pdf"
 												target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="btn btn-primary boton-fondo-verde"

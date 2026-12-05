@@ -87,7 +87,7 @@
                                 <!-- TODO: confirmar la ruta definitiva del Repositorio Institucional -->
                                 <li><a class="dropdown-item" href="<?= BASE_URL ?>unidades/repositorio.php">Repositorio Institucional</a></li>
                                 <li><a class="dropdown-item" href="https://portal-bcct.bibliotecas.unam.mx/" target="_blank" rel="noopener noreferrer">Biblioteca</a></li>
-                                <li><a class="dropdown-item" href="http://uniatmos.atmosfera.unam.mx/ACDM/" target="_blank" rel="noopener noreferrer">UNIATMOS</a></li>
+                               <!-- <li><a class="dropdown-item" href="http://uniatmos.atmosfera.unam.mx/ACDM/" target="_blank" rel="noopener noreferrer">UNIATMOS</a></li>-->
                             </ul>
                         </li>
                     </ul>

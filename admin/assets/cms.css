@@ -1,0 +1,111 @@
+/* Estilos exclusivos del escritorio de secciones */
+.cms-shell {
+    margin-top: 90px;
+    padding: 1.25rem;
+}
+.cms-layout {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+.cms-sidebar {
+    position: sticky;
+    top: 90px;
+    background: #fff;
+    border: 1px solid #dee2e6;
+    border-radius: 12px;
+    padding: 1rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,.04);
+}
+.cms-sidebar-title {
+    color: #64748b;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    margin: .25rem .75rem .65rem;
+}
+.cms-nav {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+}
+.cms-nav-button {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    width: 100%;
+    border: 0;
+    border-radius: 8px;
+    padding: .7rem .8rem;
+    background: transparent;
+    color: #334155;
+    text-align: left;
+    font-weight: 500;
+    transition: background .15s ease, color .15s ease;
+}
+.cms-nav-button:hover {
+    background: #eef4f5;
+    color: #004f5c;
+}
+.cms-nav-button.active {
+    background: #004f5c;
+    color: #fff;
+}
+.cms-nav-button i {
+    width: 18px;
+    text-align: center;
+}
+.cms-nav-divider {
+    border-top: 1px solid #e9ecef;
+    margin: .75rem 0;
+}
+.cms-main {
+    min-width: 0;
+    background: #fff;
+    border: 1px solid #dee2e6;
+    border-radius: 12px;
+    padding: clamp(1rem, 2vw, 1.75rem);
+    box-shadow: 0 2px 8px rgba(0,0,0,.04);
+}
+.cms-section {
+    display: none;
+}
+.cms-section.active {
+    display: block;
+}
+.cms-page-heading {
+    margin-bottom: 1.25rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid #e9ecef;
+}
+.cms-page-heading h1 {
+    color: #004f5c;
+    font-size: 1.55rem;
+    margin-bottom: .25rem;
+}
+.cms-page-heading p {
+    color: #64748b;
+    margin-bottom: 0;
+}
+.cms-welcome {
+    background: #f1f6f7;
+    border: 1px solid #dce9eb;
+    border-radius: 10px;
+    padding: 1.5rem;
+}
+.cms-placeholder {
+    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+    padding: 1.5rem;
+    color: #64748b;
+    background: #fafcfc;
+}
+@media (max-width: 767.98px) {
+    .cms-shell { margin-top: 82px; padding: .75rem; }
+    .cms-layout { grid-template-columns: 1fr; }
+    .cms-sidebar { position: static; }
+    .cms-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cms-nav-button { font-size: .9rem; }
+}

@@ -1,10 +1,20 @@
-<?php //include 'settings.php'; 
+<?php //
+
+	include 'settings.php'; 
 	$name =basename($_SERVER["PHP_SELF"]);	
 	$directorio = basename(__DIR__);
 	 include '../../includes/connect.php';
 	$connect = $conn;
+	$mensajeActualidad = '';
 	require_once __DIR__ . '/actualidad_procesar.php';
-
+	require_once __DIR__ . '/direccion_procesar.php';
+	require_once __DIR__ . '/transparencia_procesar.php';
+	require_once __DIR__ . '/cms/academica_procesar.php';
+	require_once __DIR__ . '/cms/academica_actas_procesar.php';
+	require_once dirname(__DIR__) . '/admin/cms/administrativa_procesar.php';
+	require_once dirname(__DIR__) . '/admin/cms/tecnica_procesar.php';
+	require_once __DIR__ . '/cms/investigacion_procesar.php';
+	require_once __DIR__ . '/cms/educacion_procesar.php';
 /* ==========================================
    ADMINISTRACIÓN DE ACTUALIDAD
    ========================================== */
@@ -12,251 +22,6 @@
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
-
-if (empty($_SESSION['csrf_actualidad'])) {
-    $_SESSION['csrf_actualidad'] = bin2hex(random_bytes(32));
-}
-
-$mensajeActualidad = '';
-
-/* Directorios */
-
-$directorioFisico = dirname(__DIR__, 3) . '/assets/img/actualidad/';
-$directorioRelativo = 'assets/img/actualidad/';
-
-/* ==========================================
-   GUARDAR NUEVA PUBLICACIÓN
-   ========================================== */
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST'
-    && isset($_POST['guardar_actualidad'])) {
-
-    try {
-
-        /* Validar CSRF */
-
-        if (
-            empty($_POST['csrf_actualidad']) ||
-            !hash_equals(
-                $_SESSION['csrf_actualidad'],
-                $_POST['csrf_actualidad']
-            )
-        ) {
-            throw new Exception('Solicitud no válida.');
-        }
-
-        $titulo = trim($_POST['titulo'] ?? '');
-        $enlaceMas = trim($_POST['enlace_mas'] ?? '');
-        $enlaceCartel = trim($_POST['enlace_cartel'] ?? '');
-
-        $fechaPublicacion = $_POST['fecha_publicacion'] ?? '';
-        $fechaDespublicacion = $_POST['fecha_despublicacion'] ?? '';
-
-        $orden = filter_var(
-            $_POST['orden'] ?? 0,
-            FILTER_VALIDATE_INT
-        );
-
-        $activo = isset($_POST['activo']) ? 1 : 0;
-
-        /* Validaciones */
-
-        if ($titulo === '') {
-            throw new Exception('El título es obligatorio.');
-        }
-
-        if (!$orden || $orden < 1) {
-            throw new Exception('El orden debe ser un número mayor que cero.');
-        }
-
-        if (!$fechaPublicacion) {
-            throw new Exception('Selecciona la fecha de publicación.');
-        }
-
-        $inicio = DateTime::createFromFormat('!Y-m-d', $fechaPublicacion);
-
-        if (!$inicio || $inicio->format('Y-m-d') !== $fechaPublicacion) {
-            throw new Exception('La fecha de publicación no es válida.');
-        }
-
-        if ($fechaDespublicacion !== '') {
-
-            $fin = DateTime::createFromFormat(
-                '!Y-m-d',
-                $fechaDespublicacion
-            );
-
-            if (!$fin || $fin->format('Y-m-d') !== $fechaDespublicacion) {
-                throw new Exception('La fecha de despublicación no es válida.');
-            }
-
-            if ($fechaDespublicacion < $fechaPublicacion) {
-                throw new Exception(
-                    'La fecha final no puede ser anterior a la inicial.'
-                );
-            }
-        }
-
-        /* Validar enlaces */
-
-        foreach ([$enlaceMas, $enlaceCartel] as $url) {
-
-            if ($url !== '') {
-
-                $partes = parse_url($url);
-
-                if (
-                    filter_var($url, FILTER_VALIDATE_URL) === false ||
-                    !isset($partes['scheme']) ||
-                    !in_array(strtolower($partes['scheme']), ['http', 'https'])
-                ) {
-                    throw new Exception('Uno de los enlaces no es válido.');
-                }
-            }
-        }
-
-        /* Validar imagen */
-
-        if (
-            !isset($_FILES['imagen']) ||
-            $_FILES['imagen']['error'] !== UPLOAD_ERR_OK
-        ) {
-            throw new Exception('Debes seleccionar una imagen válida.');
-        }
-
-        if ($_FILES['imagen']['size'] > 5 * 1024 * 1024) {
-            throw new Exception('La imagen no debe superar los 5 MB.');
-        }
-
-        $finfo = new finfo(FILEINFO_MIME_TYPE);
-
-        $mime = $finfo->file($_FILES['imagen']['tmp_name']);
-
-        $formatos = [
-            'image/jpeg' => 'jpg',
-            'image/png'  => 'png',
-            'image/webp' => 'webp'
-        ];
-
-        if (!isset($formatos[$mime])) {
-            throw new Exception('Formato de imagen no permitido.');
-        }
-
-        if (getimagesize($_FILES['imagen']['tmp_name']) === false) {
-            throw new Exception('El archivo no es una imagen válida.');
-        }
-
-        /* Crear directorio si no existe */
-
-        if (!is_dir($directorioFisico)) {
-
-            if (!mkdir($directorioFisico, 0755, true)) {
-                throw new Exception('No se pudo crear el directorio de imágenes.');
-            }
-        }
-
-        /* Nombre único */
-
-        $nombreImagen = bin2hex(random_bytes(16))
-            . '.' . $formatos[$mime];
-
-        $rutaDestino = $directorioFisico . $nombreImagen;
-
-        if (!move_uploaded_file(
-            $_FILES['imagen']['tmp_name'],
-            $rutaDestino
-        )) {
-            throw new Exception('No se pudo guardar la imagen.');
-        }
-
-        $rutaImagen = $directorioRelativo . $nombreImagen;
-
-        /* Insertar registro */
-
-        $sql = "
-            INSERT INTO actualidad (
-                titulo,
-                imagen,
-                enlace_mas,
-                enlace_cartel,
-                fecha_publicacion,
-                fecha_despublicacion,
-                orden,
-                activo
-            )
-            VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''),
-                    ?, NULLIF(?, ''), ?, ?)
-        ";
-
-        $stmt = $connect->prepare($sql);
-
-        if (!$stmt) {
-            throw new Exception('Error al preparar la consulta.');
-        }
-
-        $stmt->bind_param(
-            "ssssssii",
-            $titulo,
-            $rutaImagen,
-            $enlaceMas,
-            $enlaceCartel,
-            $fechaPublicacion,
-            $fechaDespublicacion,
-            $orden,
-            $activo
-        );
-
-        if (!$stmt->execute()) {
-
-            unlink($rutaDestino);
-
-            throw new Exception('No se pudo registrar la publicación.');
-        }
-
-        $stmt->close();
-
-        $_SESSION['mensaje_actualidad'] = [
-            'tipo' => 'success',
-            'texto' => 'Publicación registrada correctamente.'
-        ];
-
-        header('Location: secciones.php');
-        exit;
-
-    } catch (Exception $e) {
-
-        $mensajeActualidad = $e->getMessage();
-
-    }
-}
-
-/* ==========================================
-   CONSULTAR PUBLICACIONES
-   ========================================== */
-
-$sqlActualidad = "
-    SELECT *
-    FROM actualidad
-    ORDER BY orden ASC, fecha_registro DESC
-";
-
-$resultActualidad = $connect->query($sqlActualidad);
-
-if (!$resultActualidad) {
-    die('Error al consultar actualidad: ' . $connect->error);
-}
-
-/* Mensajes */
-
-if (isset($_SESSION['mensaje_actualidad'])) {
-
-    $mensajeActualidad = $_SESSION['mensaje_actualidad'];
-
-    unset($_SESSION['mensaje_actualidad']);
-
-}
-
-
 	
 	// Obtener lista de personal
 	$asi="SELECT * FROM personal ORDER BY activo DESC, nombres ASC, nombre ASC, apellido_paterno ASC, apellido_materno ASC; ";
@@ -285,6 +50,7 @@ require_once __DIR__ . '/agenda_admin.php';
     
    
     <link href="../../assets/estilo.css" rel="stylesheet">
+    <link href="../../assets/cms.css" rel="stylesheet">
 </head>
 <body>
 	<nav class="navbar navbar-dark fixed-top" >
@@ -293,169 +59,284 @@ require_once __DIR__ . '/agenda_admin.php';
 					include 'funciones1.php'; 
 						if(isset($_GET["ok"]) ){
 							if($_GET["ok"] == 1 ){
-								echo'<div id="loading-spinner" style="display: flex; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); justify-content: center; align-items: center; z-index: 1500;">
-									<div class="spinner-border text-light" role="status">
-									<span class="visually-hidden">Cargando...</span>
-									</div>
-									</div>';
-								activar();
+							activar();
 							}
-							if($_GET["ok"] == 2 ){
-								echo'<div id="loading-spinner" style="display: flex; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); justify-content: center; align-items: center; z-index: 1500;">
-									<div class="spinner-border text-light" role="status">
-									<span class="visually-hidden">Cargando...</span>
-									</div>
-									</div>';
+							if($_GET["ok"] == 2 ){	
 								desactivar();
-								//echo "Desactivado";
 							}
 						}
 			?>
         </div>
     </nav>
 
-<div class="container mt-5 pt-5 content">
-			<div class="row">
-				<div class="col-md-12 mx-auto">
-					<div class="card bg-primary text-white">
-						<div class="card-header">Secretarias</div>
-						<div class="card-body bg-light text-dark">                       					  
-						<!--	<div class="d-grid gap-2">					
-								<button class="btn btn-success" type="button" data-bs-toggle="collapse" data-bs-target="#collapseExample6" aria-expanded="false" aria-controls="collapseExample">
-									Buscar Personal
-								</button>					
-								<div class="collapse" id="collapseExample6">
-									<div class="card card-body">
-									<input type="text" id="buscador" class="form-control mb-3" placeholder="Buscar por nombre o correo ">
-										<table class="table table-bordered">
-											<thead class="table-dark">
-												<tr>
-													<th>Nombre</th>
-													<th>Correo</th>
-													<th>Grado Académico</th>
-													<th>Acciones</th>
-												</tr>
-											</thead>
-											<tbody id="tablaCuerpo">
-												<?php 
-												while ($rowasi = $resultasi->fetch_assoc()): 
-													$correo = $rowasi['correo'];
-													$grado_academico = $rowasi['grado_academico'];
-													$nombre = $rowasi['nombres']." ".$rowasi['apellido_paterno']." ".$rowasi['apellido_materno'];
-													$nombrec = $rowasi['nombre'];
-													
-													
-										
-												?>
-												<tr class="<?php //echo $rowClass; ?>">
-													<td><?php echo htmlspecialchars($nombre."/".$nombrec); ?></td>
-													<td><?php echo htmlspecialchars($correo); ?></td>
-													<td><?php echo htmlspecialchars($grado_academico ?? ""); ?></td>
-													<td>
-														
-														<a class='btn btn-info' href='editar_personal.php?id=<?=$rowasi["id_personal"];?>' style='text-decoration:none'>Editar</a>												
-														<?php if($rowasi['activo']== 1 ){ ?>
-															<a class='btn btn-warning' href='personal.php?ok=2&id=<?=$rowasi["id_personal"];?>' style='text-decoration:none'>Desactivar</a>												
-														<?php } else { ?>
-															<a class='btn btn-success' href='personal.php?ok=1&id=<?=$rowasi["id_personal"];?>' style='text-decoration:none'>Activar</a>
-														<?php } ?>
-													</td>
-												</tr>
-												<?php endwhile; ?>
-											</tbody>
-										</table>
 
-									
-									</div>
-								</div>
-							</div>
-						--></div>
-					</div>
-					<br>
-					<br>
+<div class="container-fluid cms-shell content">
+    <div class="cms-layout">
+
+        <!-- Navegación lateral de las secciones públicas -->
+        <aside class="cms-sidebar" aria-label="Navegación de secciones">
+            <div class="cms-sidebar-title">Administración de contenidos</div>
+            <nav class="cms-nav" id="cmsSectionNav">
+                <button type="button" class="cms-nav-button active"
+                        data-section="inicio" aria-current="page">
+                    <i class="fa-solid fa-house"></i> Inicio
+                </button>
+                <button type="button" class="cms-nav-button"
+                        data-section="quienes-somos">
+                    <i class="fa-solid fa-users"></i> Quiénes somos
+                </button>
+
+                <button type="button" class="cms-nav-button"
+                        data-section="secretaria-academica">
+                    <i class="fa-solid fa-building-columns"></i> Secretaría Académica
+                </button>
+				<button type="button" class="cms-nav-button"
+                        data-section="secretaria-administrativa">
+                    <i class="fa-solid fa-building-columns"></i> Secretaría Administrativa
+                </button>
+				<button type="button" class="cms-nav-button"
+                        data-section="secretaria-tecnica">
+                    <i class="fa-solid fa-building-columns"></i> Secretaría Técnica
+                </button>
+                <button type="button" class="cms-nav-button"
+                        data-section="investigacion">
+                    <i class="fa-solid fa-flask"></i> Investigación
+                </button>
+                <button type="button" class="cms-nav-button"
+                        data-section="educacion">
+                    <i class="fa-solid fa-graduation-cap"></i> Educación
+                </button>
+                <button type="button" class="cms-nav-button"
+                        data-section="vinculacion">
+                    <i class="fa-solid fa-handshake"></i> Vinculación
+                </button>
+                <button type="button" class="cms-nav-button"
+                        data-section="comunicacion">
+                    <i class="fa-solid fa-bullhorn"></i> Comunicación
+                </button>
+            </nav>
+        </aside>
+
+        <!-- Área principal de trabajo -->
+        <main class="cms-main">
+
+            <section class="cms-section active" id="cms-inicio">
+                <div class="cms-page-heading">
+                    <h1>Escritorio de contenidos</h1>
+                    <p>Administración de las secciones públicas del sitio del ICAyCC.</p>
+                </div>
+                <div class="cms-welcome">
+                    <h2 class="h5 text-dark">
+                        <i class="fa-regular fa-pen-to-square me-2"></i>
+                        Bienvenido al administrador de contenidos
+                    </h2>
+                    <p class="mb-0 text-secondary">
+                        Selecciona una sección del menú lateral para consultar y editar
+                        la información que se publica en el sitio web.
+                    </p>
+                </div>
+            </section>
+
+            
+			<section class="cms-section" id="cms-quienes-somos">
+
+				<div class="cms-page-heading">
+					<h1>Quiénes somos</h1>
+					<p>Administración de la información institucional.</p>
 				</div>
-				<div class="col-md-12 mx-auto">			
-					<div class="card bg-primary text-white">
-						<div class="card-header">Departamentos</div>
-						<div class="card-body bg-light text-dark">
-						<!--	<div class="d-grid gap-2">
-								<button class="btn btn-dark" type="button" data-bs-toggle="collapse" data-bs-target="#collapseExample0" aria-expanded="false" aria-controls="collapseExample">
-									Crear Nuevo Perfil de Personal
-								</button>
-							
-							<div class="collapse" id="collapseExample0">
-								<div class="card card-body">
-									<form id="registroForm"  action="<?php echo htmlspecialchars("registro.php"); ?>" method="POST" autocomplete="off">		 
-										<h2>Añade Usuario</h2>					 
-										<div class="col-md-12">
-											<div class="input-group mb-3">
-												<span class="input-group-text">Nombres:</span>
-												<input type="text" class="form-control" id="nombre" name="nombre">
-											</div> 
-											<div class="input-group mb-3">
-												<span class="input-group-text">Primer Apellido:</span>
-												<input type="text" class="form-control" id="paterno" name="paterno">
-											</div> 
-											<div class="input-group mb-3">
-												<span class="input-group-text">Segundo Apellido:</span>
-												<input type="text" class="form-control" id="materno" name="materno">
-											</div>
-											<div class="input-group mb-3">
-												<span class="input-group-text">Correo de contacto:</span>
-												<input type="email" class="form-control" id="correo" name="correo" required>
-											</div>
-											<div class="input-group mb-3">
-												<span class="input-group-text" hidden>Contraseña:</span>
-												<input type="password" class="form-control" id="pass" name="pass" autocomplete="new-password" value="Abc/1234"  required readonly hidden>
-											</div>  
-											<label for="rol" class="form-label">Roles</label>
-											<div class="input-group mb-3">
-												<select class="form-select" id="rol" name="rol" aria-label="rol">
-													<option selected>Selecciona un rol</option>
-			
-												</select>
-											</div>
-											<div class="input-group mb-3">
-												<input  type="submit" class="form-control btn btn-primary" value="Añadir">
-											</div>									
-										</div> 									
-									</form>
-								</div>
-							</div>					
-							<br>
+
+				<?php include __DIR__ . '/quienes_somos_admin.php'; ?>
+			<br>
+			<br>
+					<div class="cms-page-heading">
+						<h1>Dirección</h1>
+						<p>Administración de la información de la Dirección del ICAyCC.</p>
+					</div>
+
+					<?php include __DIR__ . '/direccion_admin.php'; ?><br>
+			<br>
+					<div class="cms-page-heading">
+						<h1>Transparencia</h1>
 						
-								<button class="btn btn-success" type="button" data-bs-toggle="collapse" data-bs-target="#collapseExample100" aria-expanded="false" aria-controls="collapseExample">
-									Ver Revisores
-								</button>					
-								<div class="collapse" id="collapseExample100">
-									<div class="card card-body">
-									<div class="table-responsive-xxl">
-									</div>
-									</div>
-								</div>							
-							</div>
-						--></div>
 					</div>
-					<br>
-					<br>
-					<br>
-					<br>
-					<br>
-				</div>
-				<?php include __DIR__ . '/actualidad_admin.php'; ?>
-			<?php include __DIR__ . '/agenda_admin_vista.php'; ?>
 
-			</div> <!--FIN ROW-->
-		</div>
-	<?php include'footer.php';?>
+					<?php include __DIR__ . '/transparencia_admin.php'; ?>
+				
+
+			</section>
+
+
+            <section class="cms-section" id="cms-secretaria-academica">
+
+				<div class="cms-page-heading">
+					<h1>Secretaría Académica</h1>
+					<p>Administración de los contenidos de la Secretaría Académica.</p>
+				</div>
+
+				<?php include __DIR__ . '/cms/academica_admin.php'; ?>
+				<?php include __DIR__ . '/cms/academica_actas_admin.php'; ?>
+
+			</section>
+
+			<section class="cms-section" id="cms-secretaria-administrativa">
+                <div class="cms-page-heading">
+                    <h1>Secretaría Administrativa</h1>
+                    <p>Administración de la información general de las secretarías del Instituto.</p>
+                </div>
+                <?php include dirname(__DIR__) . '/admin/cms/administrativa_admin.php'; ?>
+            </section> 
+			
+			<section class="cms-section" id="cms-secretaria-tecnica">
+                <div class="cms-page-heading">
+                    <h1>Secretaría Técnica</h1>
+                    <p>Administración de la información general de las secretarías del Instituto.</p>
+                </div>
+               <?php include dirname(__DIR__) . '/admin/cms/tecnica_admin.php'; ?>
+            </section>
+
+			<section class="cms-section" id="cms-investigacion">
+    <div class="cms-page-heading">
+        <h1>Investigación</h1>
+        <p>Administración de departamentos, grupos, laboratorios y unidades de apoyo.</p>
+    </div>
+
+    <?php include __DIR__ . '/cms/investigacion_admin.php'; ?>
+</section>
+
+            <section class="cms-section" id="cms-educacion">
+				<div class="cms-page-heading">
+					<h1>Educación Continua</h1>
+					<p>Administración de los contenidos de Educación Continua.</p>
+				</div>
+
+				<?php include __DIR__ . '/cms/educacion_admin.php'; ?>
+			</section>
+
+            <section class="cms-section" id="cms-vinculacion">
+                <div class="cms-page-heading">
+                    <h1>Unidad Vinculación</h1>
+                    <p>Administración de los contenidos de Vinculación.</p>
+                </div>
+                <div class="cms-placeholder">
+                    <i class="fa-regular fa-folder-open fa-2x mb-3"></i>
+                    <h2 class="h5 text-dark">Editor de Vinculación</h2>
+                    <p class="mb-0">
+                        Aquí incorporaremos los apartados y formularios propios
+                        de esta secretaría.
+                    </p>
+                </div>
+            </section>
+
+            <section class="cms-section" id="cms-comunicacion">
+                <div class="cms-page-heading">
+                    <h1>Unidad de Comunicación</h1>
+                    <p>Administración de los contenidos de Comunicación.</p>
+                </div>
+
+                <!-- Se conservan los módulos existentes de Actualidad y Agenda -->
+                <?php include __DIR__ . '/actualidad_admin.php'; ?>
+                <?php include __DIR__ . '/agenda_admin_vista.php'; ?>
+            </section>
+
+        </main>
+    </div>
+</div>
+
+<?php include'footer.php';?>
 
     <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 
+
+<script>
+
+document.addEventListener('DOMContentLoaded', function () {
+
+    const botones = document.querySelectorAll(
+        '#cmsSectionNav [data-section]'
+    );
+
+    const secciones = document.querySelectorAll('.cms-section');
+
+    // ==========================================
+    // FUNCIÓN PARA ACTIVAR UNA SECCIÓN
+    // ==========================================
+
+    function activarSeccion(destino) {
+
+        const panel = document.getElementById('cms-' + destino);
+
+        // Si no existe el panel solicitado, mostrar Inicio
+        if (!panel) {
+            destino = 'inicio';
+        }
+
+        botones.forEach(function (boton) {
+
+            const activo = boton.dataset.section === destino;
+
+            boton.classList.toggle('active', activo);
+
+            if (activo) {
+                boton.setAttribute('aria-current', 'page');
+            } else {
+                boton.removeAttribute('aria-current');
+            }
+
+        });
+
+        secciones.forEach(function (seccion) {
+
+            seccion.classList.toggle(
+                'active',
+                seccion.id === 'cms-' + destino
+            );
+
+        });
+
+    }
+
+    // ==========================================
+    // EVENTOS DEL MENÚ LATERAL
+    // ==========================================
+
+    botones.forEach(function (boton) {
+
+        boton.addEventListener('click', function () {
+
+            const destino = this.dataset.section;
+
+            activarSeccion(destino);
+
+            // Actualizar la URL sin recargar la página
+            const url = new URL(window.location.href);
+
+            url.searchParams.set('seccion', destino);
+
+            history.replaceState(null, '', url);
+
+        });
+
+    });
+
+    // ==========================================
+    // RECUPERAR SECCIÓN AL CARGAR LA PÁGINA
+    // ==========================================
+
+    const parametros = new URLSearchParams(window.location.search);
+
+    const seccionInicial = parametros.get('seccion') || 'inicio';
+
+    activarSeccion(seccionInicial);
+
+});
+
+</script>
+
 </body>
 </html>
 		 <script>
-			// Filtrado en tiempo real
+		/*	// Filtrado en tiempo real
 			document.getElementById("buscador").addEventListener("keyup", function() {
 				let filtro = this.value.toLowerCase();
 				let filas = document.querySelectorAll("#tablaCuerpo tr");
@@ -492,7 +373,7 @@ require_once __DIR__ . '/agenda_admin.php';
 					showConfirmButton: false,
 					timer: 3000
 				});
-			}
+			}*/
 		</script>
 		<script>
 
@@ -566,13 +447,13 @@ fechaFin.addEventListener('change', function() {
 Swal.fire({
     toast: true,
     position: 'top-end',
-    icon: <?= json_encode($mensajeActualidad['tipo']) ?>,
-    title: <?= json_encode($mensajeActualidad['texto']) ?>,
+    icon: <?= json_encode($mensajeActualidad['tipo'] ?? 'success') ?>,
+    title: <?= json_encode($mensajeActualidad['texto'] ?? '') ?>,
     showConfirmButton: false,
     timer: 3500
 });
 
-<?php elseif ($mensajeActualidad !== ''): ?>
+<?php elseif (!empty($mensajeActualidad)): ?>
 
 Swal.fire({
     icon: 'error',

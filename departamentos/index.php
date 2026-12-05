@@ -17,7 +17,7 @@ $sql = "
 
     LEFT JOIN investigador_departamento id
         ON id.id_departamento = d.id_departamento
-
+	WHERE d.activo = 1
     GROUP BY
         d.id_departamento,
         d.nombre,

@@ -1,5 +1,5 @@
 <?php
-		include'settings.php';
+		//include'settings.php';
 	
 		//echo $directorio;
 		if(	$directorio != "admin"){$lev ="../"; } else { $lev = "";} 
