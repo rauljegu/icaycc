@@ -183,7 +183,6 @@ $mensajeAcademica = $_GET['academica_info'] ?? '';
 								class="img-fluid rounded border"
 								style="max-width: 350px; max-height: 250px; object-fit: contain;"
 								alt="Imagen actual de Secretaría Académica"
-							>
                     </div>
 
                     <input

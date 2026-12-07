@@ -33,34 +33,49 @@ $objetivos = $contenidos['objetivos'] ?? [];
 
     <div class="row g-4">
 
-        <!-- HISTORIA -->
-        <div class="col-12">
-            <div class="card shadow-sm h-100">
-                <div class="card-body card-fondo-medium" id="historia">
-                    <!--<h2 class="card-title">Historia</h2>
+ 
+<!-- HISTORIA -->
+<div class="col-12">
+    <div class="card shadow-sm h-100">
+        <div class="card-body card-fondo-medium" id="historia">
 
-                    <p>
-                        El 8 de septiembre de 2021 en sesión extraordinaria, el pleno del Consejo Universitario 
-                        aprobó por unanimidad la transformación del Centro de Ciencias de la Atmósfera (CCA), creado en 1977,
-                        en Instituto de Ciencias de la Atmósfera y Cambio Climático (ICAyCC). 
-                        Este en un recorrido histórico por los sucesos y personajes que siguen marcando esta transformación.
-                    </p>-->
-					<h2 class="card-title"><?= htmlspecialchars($historia['titulo'] ?? 'Historia', ENT_QUOTES, 'UTF-8') ?></h2>
+            <h2 class="card-title">
+                <?= htmlspecialchars($historia['titulo'] ?? 'Historia', ENT_QUOTES, 'UTF-8') ?>
+            </h2>
 
-					<p>
-						<?= nl2br(htmlspecialchars($historia['contenido'] ?? '', ENT_QUOTES, 'UTF-8')) ?>
-					</p>
-                    <iframe 
-                        src="https://cdn.knightlab.com/libs/timeline3/latest/embed/index.html?source=v2:2PACX-1vQ79pM47oahX9_CeVRjjvWfLA9uo6MjoPCYuhDKVkro5av0KR4BV4O8V5ORXUyPaA&amp;font=Default&amp;lang=en&amp;initial_zoom=2&amp;height=650"
-                        width="100%"
-                        height="650"
-                        frameborder="0"
-                        allowfullscreen>
-                    </iframe>
+            <p>
+                <?= nl2br(htmlspecialchars($historia['contenido'] ?? '', ENT_QUOTES, 'UTF-8')) ?>
+            </p>
 
-                </div>
+            <!-- Imagen de la línea del tiempo -->
+            <div class="text-center my-4">
+                <img
+                    src="<?= BASE_URL ?>quienes/img/linea-tiempo-icaycc.webp"
+                    alt="Línea del tiempo de la historia del Instituto de Ciencias de la Atmósfera y Cambio Climático"
+                    class="img-fluid rounded"
+                    loading="lazy"
+                    style="width: 100%; height: auto;"
+                >
             </div>
+
+            <!-- Acceso a la línea del tiempo interactiva -->
+            <div class="text-center mt-3">
+                <a
+                    href="https://cdn.knightlab.com/libs/timeline3/latest/embed/index.html?source=v2:2PACX-1vQ79pM47oahX9_CeVRjjvWfLA9uo6MjoPCYuhDKVkro5av0KR4BV4O8V5ORXUyPaA&amp;font=Default&amp;lang=en&amp;initial_zoom=2&amp;height=650"
+                    class="btn btn-primary"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    <i class="bi bi-clock-history me-2"></i>
+                    Consultar línea del tiempo interactiva
+                    <i class="bi bi-box-arrow-up-right ms-2"></i>
+                </a>
+            </div>
+
         </div>
+    </div>
+</div>
+
 
 
         <!-- MISIÓN -->

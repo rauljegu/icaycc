@@ -10,7 +10,6 @@ portada_prueba_actualizada.php
 includes/conexion.php
 admin/includes/connect.php
 admin/user/user/olds/
-admin/user/admin
 .env
 .env.*
 

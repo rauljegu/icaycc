@@ -102,6 +102,55 @@
     color: #64748b;
     background: #fafcfc;
 }
+/* ==========================================
+   MENÚ DE COMUNICACIÓN Y ACCESOS RÁPIDOS
+========================================== */
+
+.cms-nav-group {
+    width: 100%;
+}
+
+.cms-nav-submenu {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin: 5px 0 12px 18px;
+    padding: 7px 0 7px 12px;
+    border-left: 2px solid rgba(0,132,146,.35);
+}
+
+.cms-nav-submenu .cms-quick-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 6px;
+    color: #495b60;
+    font-size: .88rem;
+    font-weight: 500;
+    text-decoration: none !important;
+    transition: all .2s ease;
+}
+
+.cms-nav-submenu .cms-quick-link i {
+    width: 17px;
+    min-width: 17px;
+    text-align: center;
+    color: var(--icaycc-medium, #008492);
+    font-size: .95rem;
+}
+
+.cms-nav-submenu .cms-quick-link:hover {
+    background: rgba(0,132,146,.10);
+    color: var(--icaycc-dark, #004F5C);
+    padding-left: 16px;
+}
+
+.cms-nav-submenu .cms-quick-link:focus {
+    outline: 2px solid var(--icaycc-medium, #008492);
+    outline-offset: 1px;
+}
 @media (max-width: 767.98px) {
     .cms-shell { margin-top: 82px; padding: .75rem; }
     .cms-layout { grid-template-columns: 1fr; }

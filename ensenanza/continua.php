@@ -454,29 +454,21 @@ try {
                                 $imagenActividad = rtrim(BASE_URL, '/') . '/' . ltrim($imagenActividad, '/');
                             }
 
-                            $enlaceActividad = trim($actividad['micrositio_url'] ?? '');
+                            $enlaceActividad = 'actividad.php?id=' . (int) $actividad['id'];
                             ?>
 
                             <div class="carousel-item <?= $indice === 0 ? 'active' : ''; ?>">
-                                <?php if ($enlaceActividad !== ''): ?>
-                                    <a href="<?= htmlspecialchars($enlaceActividad, ENT_QUOTES, 'UTF-8'); ?>"
-                                       target="_blank"
-                                       rel="noopener noreferrer"
-                                       class="d-block text-decoration-none">
-                                <?php endif; ?>
+                                <a href="<?= htmlspecialchars($enlaceActividad, ENT_QUOTES, 'UTF-8'); ?>"
+                                   class="d-block text-decoration-none">
+                                    <img src="<?= htmlspecialchars($imagenActividad, ENT_QUOTES, 'UTF-8'); ?>"
+                                         class="d-block w-100"
+                                         alt="<?= htmlspecialchars($actividad['titulo'], ENT_QUOTES, 'UTF-8'); ?>"
+                                         style="aspect-ratio:1200 / 450; object-fit:cover;">
 
-                                <img src="<?= htmlspecialchars($imagenActividad, ENT_QUOTES, 'UTF-8'); ?>"
-                                     class="d-block w-100"
-                                     alt="<?= htmlspecialchars($actividad['titulo'], ENT_QUOTES, 'UTF-8'); ?>"
-                                     style="aspect-ratio:1200 / 450; object-fit:cover;">
-
-                                <div class="carousel-caption d-block">
-                                    <h5><?= htmlspecialchars($actividad['titulo'], ENT_QUOTES, 'UTF-8'); ?></h5>
-                                </div>
-
-                                <?php if ($enlaceActividad !== ''): ?>
-                                    </a>
-                                <?php endif; ?>
+                                    <div class="carousel-caption d-block">
+                                        <h5><?= htmlspecialchars($actividad['titulo'], ENT_QUOTES, 'UTF-8'); ?></h5>
+                                    </div>
+                                </a>
                             </div>
                         <?php endforeach; ?>
                     </div>
@@ -530,7 +522,7 @@ try {
                     ];
                     $clasesRecursos = [
                         'card-fondo-medium',
-                        'card-fondo-verde',
+                        'card-fondo-medium',
                         'card-fondo-medium',
                         'card-fondo-medium'
                     ];

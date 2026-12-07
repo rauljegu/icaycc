@@ -75,26 +75,29 @@ body {
     left: 100%;
 }
 
+
 /* =========================================
    BANNER INSTITUCIONAL ICAyCC
+   Encabezado de páginas interiores
 ========================================= */
 
 .hero-header {
     display: flex;
     width: 100%;
-    min-height: 126px;
-    background: #fff;
+    height: clamp(260px, 25vw, 340px);
+    min-height: 260px;
+    background: #f5f5f3;
     overflow: hidden;
 }
 
 .hero-logos {
-    flex: 0 0 32.5%;
+    flex: 0 0 42%;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 16px;
-    padding: 14px 22px;
-    background: #fff;
+    gap: 24px;
+    padding: 25px 35px;
+    background: #f5f5f3;
 }
 
 .hero-logos a {
@@ -105,44 +108,48 @@ body {
 
 .logo-unam {
     display: block;
-    width: 72px;
+    width: 68px;
     height: 82px;
     object-fit: contain;
-	  filter: brightness(0) saturate(100%);
+    filter: brightness(0) saturate(100%);
 }
 
 .logo-icaycc {
     display: block;
-    width: 245px;
+    width: 210px;
     max-width: 100%;
     height: auto;
+    object-fit: contain;
 }
 
 .hero-banner {
     flex: 1 1 auto;
     min-width: 0;
+    height: 100%;
     overflow: hidden;
 }
 
 .hero-banner img {
     display: block;
     width: 100%;
-    height: 126px;
+    height: 100%;
     object-fit: cover;
     object-position: center;
 }
 
-/* Adaptación a móviles */
+/* Adaptación a tabletas y móviles */
 @media (max-width: 768px) {
     .hero-header {
+        height: auto;
+        min-height: 0;
         flex-direction: column;
     }
 
     .hero-logos {
         flex: 0 0 auto;
-        min-height: 100px;
-        gap: 12px;
-        padding: 12px;
+        min-height: 150px;
+        gap: 18px;
+        padding: 20px 12px;
     }
 
     .logo-unam {
@@ -151,15 +158,21 @@ body {
     }
 
     .logo-icaycc {
-        width: 220px;
+        width: min(220px, 55vw);
+    }
+
+    .hero-banner {
+        height: auto;
     }
 
     .hero-banner img {
         height: auto;
-        min-height: 90px;
-        max-height: 150px;
+        width: 100%;
+        max-height: 190px;
+        object-fit: cover;
     }
 }
+
 
 /* =========================================
    BARRA DE NAVEGACIÓN INSTITUCIONAL

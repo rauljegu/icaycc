@@ -30,11 +30,12 @@ $destinos = [
     3 => 'comunicacion/index.php',
     4 => 'ensenanza/vinculacion.php',
     5 => 'unidades/docencia.php',
-    6 => 'unidades/uniatmos.php',
+    6 => 'unidades/repositorio.php',
     7 => 'unidades/laboratorios.php',
     8 => 'ensenanza/continua.php',
-    9 => 'unidades/biblioteca.php',
-    10 => 'unidades/editorial.php'
+    
+  
+    11 => 'unidades/repositorio.php'
 
 ];
 

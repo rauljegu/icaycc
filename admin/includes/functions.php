@@ -33,6 +33,7 @@ class Login {
 				} else {
 					header("Location: ../index.php?response=" . urlencode(json_encode(["status" => "error", "message" => "Revise sus credenciales o verifique que su cuenta esté activa"])));
 					session_destroy();
+					exit;
 				}
 			} else {
 				

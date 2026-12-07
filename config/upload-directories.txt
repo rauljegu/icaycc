@@ -7,3 +7,6 @@ quienes/img
 quienes/sources
 ensenanza/docs
 ensenanza/img/servicios
+ensenanza/img/actividades
+comunicacion/descargables
+comunicacion/publicaciones

@@ -84,7 +84,7 @@ $tipoUsuario = basename(dirname(__DIR__));
 $raizSitio = dirname(__DIR__, 4);
 
 // Directorio físico de imágenes
-$directorioImagen = $raizSitio . '/secretarias/img';
+$directorioImagen = $raizSitio . '/secretarias/img';																  
 
 $nombreImagen = 'academica.jpg';
 

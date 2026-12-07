@@ -1,6 +1,94 @@
 <?php
 require_once __DIR__ . '/../config/config.php';
-require_once ROOT_PATH . '/includes/slider-revolution.php';
+//require_once ROOT_PATH . '/includes/slider-revolution.php';
+
+function comunicacion_publica_sanitizar_descripcion(string $html): string
+{
+    $permitidas = [
+        'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's',
+        'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4',
+        'blockquote', 'a', 'span', 'div', 'hr',
+        'figure', 'table', 'thead', 'tbody', 'tfoot',
+        'tr', 'td', 'th'
+    ];
+
+    $documento = new DOMDocument('1.0', 'UTF-8');
+
+    libxml_use_internal_errors(true);
+
+    $documento->loadHTML(
+        '<?xml encoding="UTF-8"><div id="contenedor-comunicacion">' . $html . '</div>',
+        LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD
+    );
+
+    libxml_clear_errors();
+
+    $contenedor = $documento->getElementById('contenedor-comunicacion');
+
+    if (!$contenedor) {
+        return '';
+    }
+
+    $limpiar = function ($nodo) use (&$limpiar, $permitidas, $documento) {
+        foreach (iterator_to_array($nodo->childNodes) as $hijo) {
+
+            if ($hijo instanceof DOMElement) {
+
+                if (!in_array(strtolower($hijo->tagName), $permitidas, true)) {
+                    $nodo->replaceChild(
+                        $documento->createTextNode($hijo->textContent),
+                        $hijo
+                    );
+                    continue;
+                }
+
+                $atributosPermitidos = [];
+
+                if ($hijo->tagName === 'a') {
+                    $atributosPermitidos = ['href', 'title', 'target', 'rel'];
+                } elseif (in_array($hijo->tagName, ['td', 'th'], true)) {
+                    $atributosPermitidos = ['colspan', 'rowspan'];
+                }
+
+                foreach (iterator_to_array($hijo->attributes) as $atributo) {
+                    $nombre = strtolower($atributo->name);
+
+                    if (!in_array($nombre, $atributosPermitidos, true)) {
+                        $hijo->removeAttribute($atributo->name);
+                    }
+                }
+
+                if ($hijo->tagName === 'a') {
+                    $href = trim($hijo->getAttribute('href'));
+
+                    if (
+                        $href !== '' &&
+                        !preg_match('/^(https?:\/\/|mailto:|tel:|\/|#)/i', $href)
+                    ) {
+                        $hijo->removeAttribute('href');
+                    }
+
+                    if ($hijo->getAttribute('target') === '_blank') {
+                        $hijo->setAttribute('rel', 'noopener noreferrer');
+                    }
+                }
+
+                $limpiar($hijo);
+            }
+        }
+    };
+
+    $limpiar($contenedor);
+
+    $resultado = '';
+
+    foreach ($contenedor->childNodes as $hijo) {
+        $resultado .= $documento->saveHTML($hijo);
+    }
+
+    return $resultado;
+}
+
 $sql = "
 SELECT
     d.*,
@@ -44,6 +132,79 @@ WHERE u.id_unidades = 3 ORDER BY u.rol;
 
 $stmt1 = $pdo->prepare($sql1);
 $stmt1->execute();
+$sqlEnlaces = "
+    SELECT nombre, url
+    FROM comunicacion_enlaces
+    WHERE activo = 1
+    ORDER BY orden ASC
+";
+
+$stmtEnlaces = $pdo->prepare($sqlEnlaces);
+$stmtEnlaces->execute();
+$enlacesComunicacion = $stmtEnlaces->fetchAll(PDO::FETCH_ASSOC);
+// ==========================================
+// DESCARGABLES DE COMUNICACIÓN
+// ==========================================
+
+$sqlDescargables = "
+    SELECT
+        id_descargable,
+        grupo,
+        titulo,
+        archivo,
+        vista_previa,
+        orden
+    FROM comunicacion_descargables
+    WHERE activo = 1
+    ORDER BY grupo, orden, id_descargable
+";
+
+$stmtDescargables = $pdo->prepare($sqlDescargables);
+$stmtDescargables->execute();
+
+$descargables = $stmtDescargables->fetchAll(PDO::FETCH_ASSOC);
+
+$documentosDescargables = [];
+$logosDescargables = [
+    'logos_horizontales' => [],
+    'logos_verticales' => []
+];
+
+foreach ($descargables as $descargable) {
+
+    if ($descargable['grupo'] === 'documentos') {
+        $documentosDescargables[] = $descargable;
+        continue;
+    }
+
+    $grupo = $descargable['grupo'];
+    $clave = $descargable['vista_previa'] ?: 'sin-preview-' . $descargable['id_descargable'];
+
+    $logosDescargables[$grupo][$clave]['vista_previa'] = $descargable['vista_previa'];
+    $logosDescargables[$grupo][$clave]['titulo'] = preg_replace(
+        '/\s*-\s*(PNG|SVG)$/i',
+        '',
+        $descargable['titulo']
+    );
+
+    $logosDescargables[$grupo][$clave]['archivos'][] = $descargable;
+}
+
+// Convierte las rutas relativas en URL públicas.
+$urlDescargable = static function ($ruta) {
+
+    $ruta = trim((string)$ruta);
+
+    if ($ruta === '') {
+        return '';
+    }
+
+    if (preg_match('/^https?:\/\//i', $ruta)) {
+        return $ruta;
+    }
+
+    return rtrim(BASE_URL, '/') . '/' . ltrim($ruta, '/');
+};
 ?>
 
 <div class="container py-5">
@@ -123,7 +284,7 @@ $stmt1->execute();
 
 								<div class="card-body card-text">
 									<div style="white-space: pre-line;">
-										<?= htmlspecialchars($unidad['descripcion']); ?>
+										<?= comunicacion_publica_sanitizar_descripcion((string)($unidad['descripcion'] ?? '')); ?>
 									   <p> <?= htmlspecialchars($unidad['nombre']); ?></p>
 									   <p> <?= htmlspecialchars($unidad['grado_academico'].' '.$unidad['responsable_nombre']); ?></p>
 									   <p> Teléfono: <?= htmlspecialchars($unidad['telefono']); ?></p>
@@ -152,33 +313,57 @@ $stmt1->execute();
 					>
 
 						<div class="d-grid gap-4 mt-4">
-							<?php while ($row = $stmt1->fetch(PDO::FETCH_ASSOC)) { ?>
+							<?php while ($row = $stmt1->fetch(PDO::FETCH_ASSOC)) { 
+							
+							if(isset($row["grado_academico"])){
+								switch($row["grado_academico"]){
+									case 'Doctorado'; $row["grado_academico"] = "Dr(a)."; break;
+									case 'Maestria'; $row["grado_academico"] = "Mtra.(o)."; break;
+									case 'Licenciatura'; $row["grado_academico"] = "Lic."; break;
+									default: $row["grado_academico"] = "";
+								}
+							}
+							?>
 							<!-- CARD 1 -->
-							<div class="card shadow-sm">
+							<div class="card shadow-sm overflow-hidden">
 
 								<div class="row g-0">
 
-									<!-- IMAGEN -->
-									<div class="col-md-4">
-										<?php
-											//$imagen = __DIR__ . '/img/vinculacion.jpg';
-											$imagen = BASE_URL . 'investigadores/img/'.$row['foto'];
+								
+<!-- IMAGEN -->
+<div class="col-md-4 d-flex justify-content-center align-items-center p-3">
 
-											if (file_exists($imagen)) {
-												$imagen = 'investigadores/img/'.$row['foto'];
-											} else {
-												$imagen = BASE_URL . 'assets/img/avatar.png';
-											}
-											?>
-                                        <img
-                                            src="<?= $imagen; ?>"
-                                            class="img-fluid rounded-start
-                                                   w-100 h-100 object-fit-cover"
-                                            alt="Vinculaci&oacute;n"
-                                        >
-										
+    <?php
+        $foto = trim((string)($row['foto'] ?? ''));
+        $nombreArchivo = ($foto !== '') ? basename($foto) : '';
+        $rutaFisica = ROOT_PATH . '/investigadores/img/' . $nombreArchivo;
 
-									</div>
+        if ($nombreArchivo !== '' && is_file($rutaFisica)) {
+            $imagen = rtrim(BASE_URL, '/') .
+                      '/investigadores/img/' .
+                      rawurlencode($nombreArchivo);
+        } else {
+            $imagen = rtrim(BASE_URL, '/') . '/assets/img/avatar.png';
+        }
+    ?>
+
+    <img
+        src="<?= htmlspecialchars($imagen, ENT_QUOTES, 'UTF-8'); ?>"
+        class="rounded-3 border shadow-sm"
+        style="
+            display: block;
+            width: 180px;
+            max-width: 100%;
+            height: 220px;
+            object-fit: cover;
+            object-position: center;
+        "
+        alt="<?= htmlspecialchars($row['nombre'] ?? 'Personal de Comunicacion', ENT_QUOTES, 'UTF-8'); ?>"
+    >
+
+</div>
+
+								
 
 
 									<!-- INFORMACIÓN -->
@@ -391,44 +576,47 @@ $stmt1->execute();
 </div>
 
 <!-- FIN REVISTAS -->
-		<!-------------------------------------------------
-		--
-		-- 						ENLACES  A SECCIONES                --
-		-------------------------------------------------->
-		<!-- PRESENTACION 2 -->
-        <div class="col-12 col-md-12">
-			<div class="card shadow-sm h-100">
-				<div class="card-body d-flex flex-column justify-content-center align-items-center text-center card-fondo-verde">
-						<a
-							href="<?= BASE_URL ?>comunicacion/medios.php"
-							target="_blank"
-							rel="noopener noreferrer"
-							class="btn btn-primary boton-fondo-verde"
-						>
-							ICAYCC EN LOS MEDIOS
-											</a>
-                   
-				</div>
-			</div>
-		</div>
+<!-- ENLACES DINÁMICOS DE COMUNICACIÓN -->
+<div class="col-12 mt-4" id="enlacesComunicacion">
 
+    <div class="row g-3">
 
-        <!-- PRESENTACION 3 -->
-       <div class="col-12 col-md-12">
-            <div class="card shadow-sm h-100">
-                <div class="card-body d-flex flex-column justify-content-center align-items-center text-center card-fondo-verde">
-					<a
-							href="<?= BASE_URL ?>comunicacion/divulgacion.php"
-							target="_blank"
-							rel="noopener noreferrer"
-							class="btn btn-primary boton-fondo-verde"
-						>
-							DIVULGACI&Oacute;N DE LA CIENCIA
-											</a>
+        <?php foreach ($enlacesComunicacion as $enlace): ?>
+
+            <?php
+            $urlEnlace = trim($enlace['url']);
+
+            if (!preg_match('/^https?:\/\//i', $urlEnlace)) {
+                $urlEnlace = rtrim(BASE_URL, '/') . '/' . ltrim($urlEnlace, '/');
+            }
+            ?>
+
+            <div class="col-12 col-md-6 col-lg-4">
+
+                <div class="card shadow-sm h-100">
+                    <div class="card-body d-flex justify-content-center
+                                align-items-center text-center card-fondo-verde">
+
+                        <a
+                            href="<?= htmlspecialchars($urlEnlace, ENT_QUOTES, 'UTF-8') ?>"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="btn btn-primary boton-fondo-verde"
+                        >
+                            <?= htmlspecialchars($enlace['nombre'], ENT_QUOTES, 'UTF-8') ?>
+                        </a>
+
+                    </div>
                 </div>
+
             </div>
-        </div>
-		<!-- ============================================
+
+        <?php endforeach; ?>
+
+    </div>
+
+</div>
+<!-- ============================================
      DESCARGABLES - UNIDAD DE COMUNICACIÓN
 =============================================== -->
 
@@ -436,242 +624,166 @@ $stmt1->execute();
 
     <div class="descargables-container">
 
-        <!-- ENCABEZADO -->
         <div class="descargables-header text-center">
             <h2>Descargables</h2>
         </div>
 
         <!-- DOCUMENTOS INSTITUCIONALES -->
-        <div class="row justify-content-center g-3 py-4">
 
-            <div class="col-12 col-md-5 text-center">
-                <!-- Sustituir href por la ruta del archivo -->
-                <a href="<?= BASE_URL ?>wp-content/uploads/2023/06/PLANTILLA_GENERAL_PPT.pptx"
-                   class="btn boton-fondo-verde btn-sm descargable-documento">
-                    <i class="bi bi-file-earmark-pdf"></i>
-                    Plantilla para presentaciones institucionales
-                </a>
-            </div>
+        <?php if (!empty($documentosDescargables)): ?>
 
-            <div class="col-12 col-md-5 text-center">
-                <!-- Sustituir href por la ruta del archivo -->
-                <a href="<?= BASE_URL ?>wp-content/uploads/2022/08/manual_DE_USO_ICAyCC.pdf"
-                   class="btn boton-fondo-verde btn-sm descargable-documento">
-                    <i class="bi bi-file-earmark-pdf"></i>
-                    Manual de uso
-                </a>
-            </div>
+            <div class="row justify-content-center g-3 py-4">
 
-        </div>
+                <?php foreach ($documentosDescargables as $documento): ?>
 
+                    <div class="col-12 col-md-5 text-center">
 
-        <!-- ====================================
-             LOGOS HORIZONTALES
-        ===================================== -->
+                        <a
+                            href="<?= htmlspecialchars($urlDescargable($documento['archivo']), ENT_QUOTES, 'UTF-8') ?>"
+                            class="btn boton-fondo-verde btn-sm descargable-documento"
+                            download
+                        >
+                            <i class="bi bi-file-earmark"></i>
 
-        <section class="descargables-seccion">
+                            <?= htmlspecialchars($documento['titulo'], ENT_QUOTES, 'UTF-8') ?>
 
-            <h3 class="text-center">
-                Logos con fondo transparente
-            </h3>
-
-            <div class="row g-4 align-items-center mt-3">
-
-                <!-- LOGO COLOR -->
-                <div class="col-12 col-md-4">
-
-                    <div class="logo-descargable">
-
-                        <div class="logo-preview">
-                            <img
-                                src="<?= BASE_URL ?>wp-content/uploads/2022/08/logoICAyCC-1a-1024x307-1.png"
-								
-                                alt="Logotipo horizontal a color"
-                                class="img-fluid"
-                            >
-                        </div>
-
-                        <div class="logo-botones">
-                            <!-- Agregar ruta PNG -->
-                            <a href="<?= BASE_URL ?>wp-content/uploads/2026/01/ICAYCC_Color.png" class="btn boton-fondo-verde btn-sm">
-                                Descargar imagen PNG
-                            </a>
-
-                            <!-- Agregar ruta SVG -->
-                            <a href="<?= BASE_URL ?>wp-content/uploads/2026/01/ICAYCC_COLOR.svg" class="btn boton-fondo-verde btn-sm">
-                                Descargar imagen SVG
-                            </a>
-                        </div>
+                        </a>
 
                     </div>
 
-                </div>
-
-
-                <!-- LOGO NEGRO -->
-                <div class="col-12 col-md-4">
-
-                    <div class="logo-descargable">
-
-                        <div class="logo-preview">
-                            <img
-                                src="<?= BASE_URL ?>wp-content/uploads/2022/08/logoICAyCC-3.png"
-                                alt="Logotipo horizontal negro"
-                                class="img-fluid"
-                            >
-                        </div>
-
-                        <div class="logo-botones">
-                            <a href="<?= BASE_URL ?>wp-content/uploads/2026/01/ICAYCC_Negro.png" class="btn boton-fondo-verde btn-sm">
-                                Descargar imagen PNG
-                            </a>
-
-                            <a href="<?= BASE_URL ?>wp-content/uploads/2026/01/ICAYCC_Negro.svg" class="btn boton-fondo-verde btn-sm">
-                                Descargar imagen SVG
-                            </a>
-                        </div>
-
-                    </div>
-
-                </div>
-
-
-                <!-- LOGO BLANCO -->
-                <div class="col-12 col-md-4">
-
-                    <div class="logo-descargable">
-
-                        <div class="logo-preview logo-preview-oscuro">
-                            <img
-                                src="<?= BASE_URL ?>wp-content/uploads/2022/08/logoICAyCC-4.png"
-                                alt="Logotipo horizontal blanco"
-                                class="img-fluid"
-                            >
-                        </div>
-
-                        <div class="logo-botones">
-                            <a href="<?= BASE_URL ?>wp-content/uploads/2026/01/ICAYCC_BLANCO.png" class="btn boton-fondo-verde btn-sm">
-                                Descargar imagen PNG
-                            </a>
-
-                            <a href="<?= BASE_URL ?>wp-content/uploads/2026/01/ICAYCC_BLANCO.svg" class="btn boton-fondo-verde btn-sm">
-                                Descargar imagen SVG
-                            </a>
-                        </div>
-
-                    </div>
-
-                </div>
+                <?php endforeach; ?>
 
             </div>
 
-        </section>
+        <?php endif; ?>
 
 
-        <!-- ====================================
-             LOGOS VERTICALES
-        ===================================== -->
+        <!-- LOGOS HORIZONTALES -->
 
-        <section class="descargables-seccion mt-5">
+        <?php if (!empty($logosDescargables['logos_horizontales'])): ?>
 
-            <h3 class="text-center">
-                Logos en vertical con fondo transparente
-            </h3>
+            <section class="descargables-seccion">
 
-            <div class="row g-4 align-items-center mt-3">
+                <h3 class="text-center">
+                    Logos con fondo transparente
+                </h3>
 
-                <!-- LOGO COLOR -->
-                <div class="col-12 col-md-4">
+                <div class="row g-4 align-items-center mt-3">
 
-                    <div class="logo-descargable">
+                    <?php foreach ($logosDescargables['logos_horizontales'] as $logo): ?>
 
-                        <div class="logo-preview logo-preview-vertical">
-                            <img
-                                src="<?= BASE_URL ?>wp-content/uploads/2026/01/ICAYCC_Color_Vertical.png"
-                                alt="Logotipo vertical a color"
-                                class="img-fluid"
-                            >
+                        <div class="col-12 col-md-4">
+
+                            <div class="logo-descargable">
+
+                                <?php if (!empty($logo['vista_previa'])): ?>
+
+                                    <div class="logo-preview <?= stripos($logo['titulo'], 'blanco') !== false ? 'logo-preview-oscuro' : '' ?>">
+
+                                        <img
+                                            src="<?= htmlspecialchars($urlDescargable($logo['vista_previa']), ENT_QUOTES, 'UTF-8') ?>"
+                                            alt="<?= htmlspecialchars($logo['titulo'], ENT_QUOTES, 'UTF-8') ?>"
+                                            class="img-fluid"
+                                        >
+
+                                    </div>
+
+                                <?php endif; ?>
+
+                                <div class="logo-botones">
+
+                                    <?php foreach ($logo['archivos'] as $archivo): ?>
+
+                                        <a
+                                            href="<?= htmlspecialchars($urlDescargable($archivo['archivo']), ENT_QUOTES, 'UTF-8') ?>"
+                                            class="btn boton-fondo-verde btn-sm"
+                                            download
+                                        >
+                                            Descargar <?= strtoupper(pathinfo($archivo['archivo'], PATHINFO_EXTENSION)) ?>
+                                        </a>
+
+                                    <?php endforeach; ?>
+
+                                </div>
+
+                            </div>
+
                         </div>
 
-                        <div class="logo-botones">
-                            <a href="<?= BASE_URL ?>wp-content/uploads/2026/01/ICAYCC_Color_Vertical.png" class="btn boton-fondo-verde btn-sm">
-                                Descargar imagen PNG
-                            </a>
-
-                            <a href="<?= BASE_URL ?>wp-content/uploads/2026/01/ICAYCC_Color_Vertical.svg" class="btn boton-fondo-verde btn-sm">
-                                Descargar imagen SVG
-                            </a>
-                        </div>
-
-                    </div>
+                    <?php endforeach; ?>
 
                 </div>
 
+            </section>
 
-                <!-- LOGO NEGRO -->
-                <div class="col-12 col-md-4">
+        <?php endif; ?>
 
-                    <div class="logo-descargable">
 
-                        <div class="logo-preview logo-preview-vertical">
-                            <img
-                                src="<?= BASE_URL ?>wp-content/uploads/2026/01/ICAYCC_Negro_Vertical.png"
-                                alt="Logotipo vertical negro"
-                                class="img-fluid"
-                            >
+        <!-- LOGOS VERTICALES -->
+
+        <?php if (!empty($logosDescargables['logos_verticales'])): ?>
+
+            <section class="descargables-seccion mt-5">
+
+                <h3 class="text-center">
+                    Logos en vertical con fondo transparente
+                </h3>
+
+                <div class="row g-4 align-items-center mt-3">
+
+                    <?php foreach ($logosDescargables['logos_verticales'] as $logo): ?>
+
+                        <div class="col-12 col-md-4">
+
+                            <div class="logo-descargable">
+
+                                <?php if (!empty($logo['vista_previa'])): ?>
+
+                                    <div class="logo-preview logo-preview-vertical <?= stripos($logo['titulo'], 'blanco') !== false ? 'logo-preview-oscuro' : '' ?>">
+
+                                        <img
+                                            src="<?= htmlspecialchars($urlDescargable($logo['vista_previa']), ENT_QUOTES, 'UTF-8') ?>"
+                                            alt="<?= htmlspecialchars($logo['titulo'], ENT_QUOTES, 'UTF-8') ?>"
+                                            class="img-fluid"
+                                        >
+
+                                    </div>
+
+                                <?php endif; ?>
+
+                                <div class="logo-botones">
+
+                                    <?php foreach ($logo['archivos'] as $archivo): ?>
+
+                                        <a
+                                            href="<?= htmlspecialchars($urlDescargable($archivo['archivo']), ENT_QUOTES, 'UTF-8') ?>"
+                                            class="btn boton-fondo-verde btn-sm"
+                                            download
+                                        >
+                                            Descargar <?= strtoupper(pathinfo($archivo['archivo'], PATHINFO_EXTENSION)) ?>
+                                        </a>
+
+                                    <?php endforeach; ?>
+
+                                </div>
+
+                            </div>
+
                         </div>
 
-                        <div class="logo-botones">
-                            <a href="<?= BASE_URL ?>wp-content/uploads/2026/01/ICAYCC_Negro_Vertical.png" class="btn boton-fondo-verde btn-sm">
-                                Descargar imagen PNG
-                            </a>
-
-                            <a href="<?= BASE_URL ?>wp-content/uploads/2026/01/ICAYCC_Negro_Vertical.svg" class="btn boton-fondo-verde btn-sm">
-                                Descargar imagen SVG
-                            </a>
-                        </div>
-
-                    </div>
+                    <?php endforeach; ?>
 
                 </div>
 
+            </section>
 
-                <!-- LOGO BLANCO -->
-                <div class="col-12 col-md-4">
-
-                    <div class="logo-descargable">
-
-                        <div class="logo-preview logo-preview-vertical logo-preview-oscuro">
-                            <img
-                                src="<?= BASE_URL ?>wp-content/uploads/2026/01/ICAYC_Blanco_Vertical.png"
-                                alt="Logotipo vertical blanco"
-                                class="img-fluid"
-                            >
-                        </div>
-
-                        <div class="logo-botones">
-                            <a href="<?= BASE_URL ?>wp-content/uploads/2026/01/ICAYC_Blanco_Vertical.png" class="btn boton-fondo-verde btn-sm">
-                                Descargar imagen PNG
-                            </a>
-
-                            <a href="<?= BASE_URL ?>wp-content/uploads/2026/01/ICAYCC_Blnco_Vertical.svg" class="btn boton-fondo-verde btn-sm">
-                                Descargar imagen SVG
-                            </a>
-                        </div>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-        </section>
+        <?php endif; ?>
 
     </div>
 
 </div>
 
-<!-- FIN DESCARGABLES -->	
+<!-- FIN DESCARGABLES -->
       
 	
     </div>

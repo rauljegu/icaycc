@@ -18,11 +18,40 @@ LEFT JOIN personal i
 
 WHERE d.id_unidades = 2
 ";
+// Personal
+$sql1 = "
+  SELECT 
+	u.*,
+	p.nombre, 
+	p.correo,
+	p.telefono,
+	p.semblanza,
+	p.extension,
+	p.grado_academico,
+	p.foto
+    FROM personal p
+   LEFT JOIN personal_unidades u
+    ON u.id_personal = p.id_personal   
+
+WHERE u.id_unidades = 2 ORDER BY u.rol;
+";
+
+$stmt1 = $pdo->prepare($sql1);
+$stmt1->execute();
+
 //echo $sql;
 $stmt = $pdo->prepare($sql);
 $stmt->execute();
 
 $unidad = $stmt->fetch(PDO::FETCH_ASSOC);
+if(isset($unidad["grado_academico"])){
+	switch($unidad["grado_academico"]){
+		case 'Doctorado'; $unidad["grado_academico"] = "Dr(a)."; break;
+		case 'Maestria'; $unidad["grado_academico"] = "Mtra.(o)."; break;
+		case 'Licenciatura'; $unidad["grado_academico"] = "Lic."; break;
+		default: $unidad["grado_academico"] = "";
+	}
+}
 ?>
 
 <div class="container py-5">
@@ -119,7 +148,7 @@ $unidad = $stmt->fetch(PDO::FETCH_ASSOC);
 
 
 					<!-- ================================= -->
-					<!-- Que hacemos -->
+					<!-- Quienes -->
 					<!-- ================================= -->
 
 					<div
@@ -130,33 +159,59 @@ $unidad = $stmt->fetch(PDO::FETCH_ASSOC);
 						tabindex="0"
 					>
 
+					
 						<div class="d-grid gap-4 mt-4">
-
+							<?php while ($row = $stmt1->fetch(PDO::FETCH_ASSOC)) { 
+							
+							if(isset($row["grado_academico"])){
+								switch($row["grado_academico"]){
+									case 'Doctorado'; $row["grado_academico"] = "Dr(a)."; break;
+									case 'Maestria'; $row["grado_academico"] = "Mtra.(o)."; break;
+									case 'Licenciatura'; $row["grado_academico"] = "Lic."; break;
+									default: $row["grado_academico"] = "";
+								}
+							}
+							?>
 							<!-- CARD 1 -->
-							<div class="card shadow-sm">
+							<div class="card shadow-sm overflow-hidden">
 
 								<div class="row g-0">
 
-									<!-- IMAGEN -->
-									<div class="col-md-4">
-										<?php
-											$imagen = __DIR__ . '/img/vinculacion.jpg';
+								
+<!-- IMAGEN -->
+<div class="col-md-4 d-flex justify-content-center align-items-center p-3">
 
-											if (file_exists($imagen)) {
-												$imagen = 'img/secretaria_adm.jpg';
-											} else {
-												$imagen = BASE_URL . 'assets/img/avatar.png';
-											}
-											?>
-                                        <img
-                                            src="<?= $imagen; ?>"
-                                            class="img-fluid rounded-start
-                                                   w-100 h-100 object-fit-cover"
-                                            alt="Vinculaci&oacute;n"
-                                        >
-										
+    <?php
+        $foto = trim((string)($row['foto'] ?? ''));
+        $nombreArchivo = ($foto !== '') ? basename($foto) : '';
+        $rutaFisica = ROOT_PATH . '/investigadores/img/' . $nombreArchivo;
 
-									</div>
+        if ($nombreArchivo !== '' && is_file($rutaFisica)) {
+            $imagen = rtrim(BASE_URL, '/') .
+                      '/investigadores/img/' .
+                      rawurlencode($nombreArchivo);
+        } else {
+            $imagen = rtrim(BASE_URL, '/') . '/assets/img/avatar.png';
+        }
+    ?>
+
+    <img
+        src="<?= htmlspecialchars($imagen, ENT_QUOTES, 'UTF-8'); ?>"
+        class="rounded-3 border shadow-sm"
+        style="
+            display: block;
+            width: 180px;
+            max-width: 100%;
+            height: 220px;
+            object-fit: cover;
+            object-position: center;
+        "
+        alt="<?= htmlspecialchars($row['nombre'] ?? 'Personal de Cómputo', ENT_QUOTES, 'UTF-8'); ?>"
+    >
+
+</div>
+
+								
 
 
 									<!-- INFORMACIÓN -->
@@ -165,20 +220,20 @@ $unidad = $stmt->fetch(PDO::FETCH_ASSOC);
 										<div class="card-body">
 
 											<h3 class="card-title text-center">
-												<?= htmlspecialchars($unidad['grado_academico']." ".$unidad["responsable_nombre"]); ?>
+												<?= htmlspecialchars($row['grado_academico']." ".$row["nombre"]); ?>
 											</h3>
-											<h4 class="text-center">Responsable de la Unidad <?=$unidad['nombre'];?></h4>
+											<h4 class="text-center"><?= ucfirst(htmlspecialchars($row['rol'])); ?> de la Unidad <?=htmlspecialchars($unidad['nombre']);?></h4>
 
 											<hr>
 											<p class="card-text">
-												<?=$unidad["semblanza"];?>
+												<?=$row["semblanza"];?>
 											</p>
 											<p class="card-text">
 
 												<strong>Contacto:</strong><br>
 
-												Tel. <?= htmlspecialchars($unidad['telefono']); ?><br>
-												Ext.   <p> <?= htmlspecialchars($unidad['extension']); ?></p>
+												Tel. <?= htmlspecialchars($row['telefono']); ?><br>
+												Ext.   <p> <?= htmlspecialchars($row['extension']); ?></p>
 
 											</p>
 
@@ -188,9 +243,9 @@ $unidad = $stmt->fetch(PDO::FETCH_ASSOC);
 												<strong>Correo:</strong><br>
 
 												<a
-													href="mailto:<?= htmlspecialchars($unidad['correo']); ?>"
+													href="mailto:<?= htmlspecialchars($row['correo']); ?>"
 												>
-												   <?= htmlspecialchars($unidad['correo']); ?>
+												   <?= htmlspecialchars($row['correo']); ?>
 												</a>
 
 											</p>
@@ -202,7 +257,7 @@ $unidad = $stmt->fetch(PDO::FETCH_ASSOC);
 								</div>
 
 							</div>
-
+							<?php } ?>
 						</div>
 
 					</div>

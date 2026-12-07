@@ -4,7 +4,7 @@
 	$name =basename($_SERVER["PHP_SELF"]);	
 	$directorio = basename(__DIR__);
 	 include '../../includes/connect.php';
-	 include '../../../config/config_admin.php';
+	include '../../../config/config_admin.php';										 
 	$connect = $conn;
 	$mensajeActualidad = '';
 	require_once __DIR__ . '/actualidad_procesar.php';
@@ -16,6 +16,7 @@
 	require_once __DIR__ . '/cms/tecnica_procesar.php';
 	require_once __DIR__ . '/cms/investigacion_procesar.php';
 	require_once __DIR__ . '/cms/educacion_procesar.php';
+	require_once __DIR__ . '/cms/vinculacion_procesar.php';
 /* ==========================================
    ADMINISTRACIÓN DE ACTUALIDAD
    ========================================== */
@@ -33,6 +34,10 @@ if (session_status() === PHP_SESSION_NONE) {
 		die("Error en la consulta: " . $connect->error);
 	}
 require_once __DIR__ . '/agenda_admin.php';
+require_once __DIR__ . '/cms/comunicacion_procesar.php';
+require_once __DIR__ . '/cms/comunicacion_enlaces_procesar.php';
+require_once __DIR__ . '/cms/comunicacion_descargables_procesar.php';
+require_once __DIR__ . '/cms/publicaciones_procesar.php';
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -111,10 +116,37 @@ require_once __DIR__ . '/agenda_admin.php';
                         data-section="vinculacion">
                     <i class="fa-solid fa-handshake"></i> Vinculación
                 </button>
-                <button type="button" class="cms-nav-button"
+                <!--<button type="button" class="cms-nav-button"
                         data-section="comunicacion">
                     <i class="fa-solid fa-bullhorn"></i> Comunicación
-                </button>
+                </button>-->
+				<div class="cms-nav-group">
+    <button type="button" class="cms-nav-button"
+            data-section="comunicacion">
+        <i class="fa-solid fa-bullhorn"></i> Comunicación
+    </button>
+
+    <div class="cms-nav-submenu">
+        <a href="#actualidad-admin" class="cms-quick-link"
+           data-target="actualidad-admin">
+            <i class="fa-regular fa-images"></i>
+            Actualidad
+        </a>
+
+        <a href="#agendaAdmin" class="cms-quick-link"
+           data-target="agendaAdmin">
+            <i class="fa-regular fa-calendar-days"></i>
+            Agenda
+        </a>
+
+        <a href="#publicacionesAdmin" class="cms-quick-link"
+           data-target="publicacionesAdmin"
+           data-focus="pubNuevoTitulo">
+            <i class="fa-solid fa-file-circle-plus"></i>
+            Nueva publicación
+        </a>
+    </div>
+</div>
             </nav>
         </aside>
 
@@ -213,30 +245,27 @@ require_once __DIR__ . '/agenda_admin.php';
 				<?php include __DIR__ . '/cms/educacion_admin.php'; ?>
 			</section>
 
-            <section class="cms-section" id="cms-vinculacion">
-                <div class="cms-page-heading">
-                    <h1>Unidad Vinculación</h1>
-                    <p>Administración de los contenidos de Vinculación.</p>
-                </div>
-                <div class="cms-placeholder">
-                    <i class="fa-regular fa-folder-open fa-2x mb-3"></i>
-                    <h2 class="h5 text-dark">Editor de Vinculación</h2>
-                    <p class="mb-0">
-                        Aquí incorporaremos los apartados y formularios propios
-                        de esta secretaría.
-                    </p>
-                </div>
-            </section>
+           <section class="cms-section" id="cms-vinculacion">
+    <div class="cms-page-heading">
+        <h1>Unidad de Vinculación</h1>
+        <p>Administración de los contenidos de Vinculación.</p>
+    </div>
+
+    <?php include __DIR__ . '/cms/vinculacion_admin.php'; ?>
+</section>
 
             <section class="cms-section" id="cms-comunicacion">
                 <div class="cms-page-heading">
                     <h1>Unidad de Comunicación</h1>
                     <p>Administración de los contenidos de Comunicación.</p>
                 </div>
-
+				<?php include __DIR__ . '/cms/comunicacion_admin.php'; ?>
+				<?php include __DIR__ . '/cms/comunicacion_enlaces_admin.php'; ?>
+				<?php include __DIR__ . '/cms/comunicacion_descargables_admin.php'; ?>
                 <!-- Se conservan los módulos existentes de Actualidad y Agenda -->
                 <?php include __DIR__ . '/actualidad_admin.php'; ?>
                 <?php include __DIR__ . '/agenda_admin_vista.php'; ?>
+				<?php include __DIR__ . '/cms/publicaciones_admin.php'; ?>
             </section>
 
         </main>
@@ -319,6 +348,54 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
     });
+	// ==========================================
+// ACCESOS RÁPIDOS DE COMUNICACIÓN
+// ==========================================
+
+document.querySelectorAll('.cms-quick-link').forEach(function (enlace) {
+
+    enlace.addEventListener('click', function (e) {
+
+        e.preventDefault();
+
+        const destino = this.dataset.target;
+
+        // Activar Comunicación
+        activarSeccion('comunicacion');
+
+        // Actualizar URL
+        const url = new URL(window.location.href);
+        url.searchParams.set('seccion', 'comunicacion');
+        url.hash = destino;
+        history.replaceState(null, '', url);
+
+        // Desplazarse al módulo
+        requestAnimationFrame(function () {
+
+            const elemento = document.getElementById(destino);
+
+            if (elemento) {
+                elemento.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'start'
+                });
+            }
+
+            // Enfocar el campo de título al elegir Nueva publicación
+            const campo = enlace.dataset.focus;
+
+            if (campo) {
+                setTimeout(function () {
+                    const input = document.getElementById(campo);
+                    if (input) input.focus();
+                }, 500);
+            }
+
+        });
+
+    });
+
+});
 
     // ==========================================
     // RECUPERAR SECCIÓN AL CARGAR LA PÁGINA

@@ -20,12 +20,15 @@ if (!isset($connect) || !($connect instanceof mysqli)) {
 $educacionRaiz = dirname(__DIR__, 4);
 $educacionDirectorioDocs = $educacionRaiz . '/ensenanza/docs';
 $educacionDirectorioImagenes = $educacionRaiz . '/ensenanza/img/servicios';
+$educacionDirectorioImagenesActividad = $educacionRaiz . '/ensenanza/img/actividades';
 
 $educacionRutaDocs = 'ensenanza/docs/';
 $educacionRutaImagenes = 'ensenanza/img/servicios/';
+$educacionRutaImagenesActividad = 'ensenanza/img/actividades/';
 
 $educacionMaximoPDF = 20 * 1024 * 1024;
-$educacionMaximoImagen = 5 * 1024 * 1024;
+$educacionMaximoImagen = 5 * 1024 * 1024; // Servicios
+$educacionMaximoImagenActividad = 50 * 1024 * 1024; // Cursos, talleres y diplomados
 
 /* ---------------------------------------------------------
    TOKEN Y MENSAJES
@@ -91,11 +94,8 @@ function educacionGuardarArchivo(
     }
 
     if ($archivo['size'] <= 0 || $archivo['size'] > $maximoBytes) {
-        throw new RuntimeException(
-            $tipo === 'pdf'
-                ? 'El PDF debe tener un tamaño máximo de 20 MB.'
-                : 'La imagen debe tener un tamaño máximo de 5 MB.'
-        );
+        $maximoMB = (int) floor($maximoBytes / 1024 / 1024);
+        throw new RuntimeException("El archivo debe tener un tamaño máximo de {$maximoMB} MB.");
     }
 
     $extension = strtolower(pathinfo($archivo['name'], PATHINFO_EXTENSION));
@@ -125,6 +125,14 @@ function educacionGuardarArchivo(
 
         if ($imagen === false) {
             throw new RuntimeException('El archivo seleccionado no es una imagen válida.');
+        }
+
+        // Las imágenes del carrusel de Servicios deben medir exactamente 1240 × 460 px.
+        if (
+            $prefijo === 'servicio_' &&
+            ((int)$imagen[0] !== 1240 || (int)$imagen[1] !== 460)
+        ) {
+            throw new RuntimeException('La imagen del carrusel debe medir exactamente 1240 × 460 píxeles.');
         }
     }
 
@@ -266,14 +274,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['educacion_accion'])) 
                 throw new RuntimeException('Revisa el texto del botón, el enlace y el orden.');
             }
 
-            if (!filter_var($enlace, FILTER_VALIDATE_URL)) {
-                throw new RuntimeException('El enlace debe ser una URL válida.');
+            // Aceptar rutas internas relativas o desde la raíz del sitio,
+            // además de URLs externas HTTP/HTTPS.
+            $esUrlExterna = filter_var($enlace, FILTER_VALIDATE_URL) !== false
+                && in_array(strtolower((string)parse_url($enlace, PHP_URL_SCHEME)), ['http', 'https'], true);
+
+            $esRutaInterna =
+                !preg_match('/[\\x00-\\x20]/', $enlace) &&
+                !str_contains($enlace, '\\\\') &&
+                !str_starts_with($enlace, '//') &&
+                !preg_match('/^[a-z][a-z0-9+.-]*:/i', $enlace);
+
+            if (!$esUrlExterna && !$esRutaInterna) {
+                throw new RuntimeException('Escribe una ruta interna o una URL externa HTTP/HTTPS válida.');
             }
 
-            $imagenActual = trim($_POST['imagen_actual'] ?? '');
+            // En edición, recuperar la imagen actual desde la BD; no confiar en un campo oculto del formulario.
+            $imagenActual = null;
+
+            if ($id > 0) {
+                $consultaImagen = $connect->prepare(
+                    "SELECT imagen FROM educacion_servicios WHERE id = ? LIMIT 1"
+                );
+
+                if (!$consultaImagen) {
+                    throw new RuntimeException('No fue posible consultar el servicio seleccionado.');
+                }
+
+                $consultaImagen->bind_param('i', $id);
+                $consultaImagen->execute();
+                $resultadoImagen = $consultaImagen->get_result();
+                $registroImagen = $resultadoImagen->fetch_assoc();
+                $consultaImagen->close();
+
+                if (!$registroImagen) {
+                    throw new RuntimeException('El servicio que intentas editar ya no existe.');
+                }
+
+                $imagenActual = $registroImagen['imagen'];
+            }
+
             $imagen = educacionObtenerArchivo(
                 $_FILES['imagen'] ?? [],
-                $imagenActual !== '' ? $imagenActual : null,
+                $imagenActual,
                 $educacionDirectorioImagenes,
                 $educacionRutaImagenes,
                 'servicio_',
@@ -432,18 +475,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['educacion_accion'])) 
             educacionRedirigir('Se actualizó el estado del documento.');
         }
 
-        /* RECURSOS DOCENTES */
+        /* RECURSOS DOCENTES: SOLO EDICIÓN DE LOS REGISTROS EXISTENTES */
         elseif ($accion === 'guardar_recurso') {
-            $id = (int)($_POST['id'] ?? 0);
+            $id = educacionValidarId($_POST['id'] ?? 0);
             $titulo = trim($_POST['titulo'] ?? '');
-            $orden = filter_var($_POST['orden'] ?? 0, FILTER_VALIDATE_INT);
-            $archivoManual = trim($_POST['archivo_manual'] ?? '');
-            $archivoActual = trim($_POST['archivo_actual'] ?? '');
+            $orden = filter_var($_POST['orden'] ?? null, FILTER_VALIDATE_INT);
 
             if ($titulo === '' || mb_strlen($titulo) > 300 || $orden === false) {
                 throw new RuntimeException('Revisa el título y el orden del recurso.');
             }
 
+            // Recuperar el PDF desde la BD: no confiar en campos ocultos del formulario.
+            $consultaRecurso = $connect->prepare(
+                "SELECT archivo FROM educacion_recursos WHERE id = ? LIMIT 1"
+            );
+            if (!$consultaRecurso) {
+                throw new RuntimeException('No fue posible consultar el recurso seleccionado.');
+            }
+
+            $consultaRecurso->bind_param('i', $id);
+            $consultaRecurso->execute();
+            $resultadoRecurso = $consultaRecurso->get_result();
+            $registroRecurso = $resultadoRecurso->fetch_assoc();
+            $consultaRecurso->close();
+
+            if (!$registroRecurso) {
+                throw new RuntimeException('El recurso que intentas editar no existe.');
+            }
+
+            $archivoActual = $registroRecurso['archivo'];
             $archivo = educacionObtenerArchivo(
                 $_FILES['archivo_pdf'] ?? [],
                 $archivoActual !== '' ? $archivoActual : null,
@@ -451,53 +511,257 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['educacion_accion'])) 
                 $educacionRutaDocs,
                 'recurso_',
                 'pdf',
-                $educacionMaximoPDF,
-                $id === 0 && $archivoManual === ''
+                $educacionMaximoPDF
             );
 
-            if ($archivoManual !== '' && empty($_FILES['archivo_pdf']['name']) && $id === 0) {
-                $archivo = $archivoManual;
+            if (empty($archivo)) {
+                throw new RuntimeException('El recurso debe conservar un PDF asociado.');
             }
 
-            if ($archivo === '') {
-                throw new RuntimeException('Indica una ruta existente o selecciona un PDF.');
-            }
-
-            if ($id > 0) {
-                $stmt = $connect->prepare("
-                    UPDATE educacion_recursos
-                    SET titulo = ?, archivo = ?, orden = ?
-                    WHERE id = ?
-                ");
-                $stmt->bind_param('ssii', $titulo, $archivo, $orden, $id);
-            } else {
-                $stmt = $connect->prepare("
-                    INSERT INTO educacion_recursos (titulo, archivo, orden, activo)
-                    VALUES (?, ?, ?, 1)
-                ");
-                $stmt->bind_param('ssi', $titulo, $archivo, $orden);
-            }
-
+            $stmt = $connect->prepare("
+                UPDATE educacion_recursos
+                SET titulo = ?, archivo = ?, orden = ?
+                WHERE id = ?
+            ");
+            $stmt->bind_param('ssii', $titulo, $archivo, $orden, $id);
             $stmt->execute();
             $stmt->close();
 
-            educacionRedirigir('Se guardó el recurso docente.');
+            educacionRedirigir('Se actualizó el recurso docente.');
         }
 
-        elseif ($accion === 'estado_recurso') {
-            $id = educacionValidarId($_POST['id'] ?? 0);
-            $estado = (int)($_POST['activo'] ?? -1);
+        elseif ($accion === 'guardar_actividad') {
+            $id = (int)($_POST['id'] ?? 0);
+            $tipo = $_POST['tipo'] ?? '';
+            $titulo = trim($_POST['titulo'] ?? '');
+            $modalidad = $_POST['modalidad'] ?? 'presencial';
+            $temarioTipo = $_POST['temario_tipo'] ?? 'texto';
+            $fechaLimiteInicio = trim($_POST['fecha_limite_inicio'] ?? '') ?: null;
+            $fechaLimiteFin = trim($_POST['fecha_limite_fin'] ?? '') ?: null;
+            $enlaceRegistro = trim($_POST['enlace_registro'] ?? '') ?: null;
+            $duracion = trim($_POST['duracion_horas'] ?? '') ?: null;
+            $responsable = trim($_POST['responsable_nombre'] ?? '') ?: null;
+            $semblanza = trim($_POST['responsable_semblanza'] ?? '') ?: null;
+            $objetivos = trim($_POST['objetivos'] ?? '') ?: null;
+            $cupo = trim($_POST['cupo_maximo'] ?? '') === '' ? null : (int)$_POST['cupo_maximo'];
+            $requerimientos = trim($_POST['requerimientos_tecnicos'] ?? '') ?: null;
+            $ingreso = trim($_POST['requisitos_ingreso'] ?? '') ?: null;
+            $permanencia = trim($_POST['requisitos_permanencia'] ?? '') ?: null;
+            $egreso = trim($_POST['requisitos_egreso'] ?? '') ?: null;
+            $evaluacion = trim($_POST['criterios_evaluacion'] ?? '') ?: null;
+            $costo = trim($_POST['costo'] ?? '') ?: null;
+            $micrositio = trim($_POST['micrositio_url'] ?? '') ?: null;
+            $temarioTexto = trim($_POST['temario_texto'] ?? '') ?: null;
+            $mostrarCarrusel = isset($_POST['mostrar_carrusel']) ? 1 : 0;
+            $ordenCarrusel = filter_var($_POST['orden_carrusel'] ?? 0, FILTER_VALIDATE_INT);
+            $publicado = isset($_POST['publicado']) ? 1 : 0;
 
-            if (!in_array($estado, [0, 1], true)) {
-                throw new RuntimeException('El estado seleccionado no es válido.');
+            if (!in_array($tipo, ['curso','taller','diplomado'], true) || !in_array($modalidad, ['presencial','en_linea','mixta'], true) || !in_array($temarioTipo, ['texto','pdf','imagen'], true)) {
+                throw new RuntimeException('Selecciona un tipo, modalidad y formato de temario válidos.');
+            }
+            if ($titulo === '' || mb_strlen($titulo) > 250 || $ordenCarrusel === false) {
+                throw new RuntimeException('El título es obligatorio y el orden del carrusel debe ser numérico.');
+            }
+            if ($fechaLimiteInicio && $fechaLimiteFin && $fechaLimiteFin < $fechaLimiteInicio) {
+                throw new RuntimeException('El cierre del registro no puede ser anterior al inicio.');
+            }
+            if ($duracion !== null && (!is_numeric($duracion) || (float)$duracion < 0)) {
+                throw new RuntimeException('La duración debe ser un número igual o mayor que cero.');
+            }
+            if ($cupo !== null && $cupo < 0) throw new RuntimeException('El cupo máximo no puede ser negativo.');
+            if ($objetivos !== null && count(preg_split('/\s+/u', $objetivos, -1, PREG_SPLIT_NO_EMPTY)) > 100) {
+                throw new RuntimeException('Los objetivos no deben superar 100 palabras.');
+            }
+            if ($enlaceRegistro && !filter_var($enlaceRegistro, FILTER_VALIDATE_URL)) throw new RuntimeException('El enlace de registro no es una URL válida.');
+            if ($micrositio && !filter_var($micrositio, FILTER_VALIDATE_URL)) throw new RuntimeException('La URL del micrositio no es válida.');
+
+            $fechasInicio = $_POST['fecha_inicio'] ?? [];
+            $fechasFin = $_POST['fecha_fin'] ?? [];
+            $horarios = $_POST['horario'] ?? [];
+            $fechasValidas = [];
+            foreach ($fechasInicio as $i => $inicio) {
+                $inicio = trim($inicio);
+                $fin = trim($fechasFin[$i] ?? '');
+                $horario = trim($horarios[$i] ?? '');
+                if ($inicio === '') continue;
+                $dInicio = DateTime::createFromFormat('Y-m-d', $inicio);
+                $dFin = $fin !== '' ? DateTime::createFromFormat('Y-m-d', $fin) : null;
+                if (!$dInicio || $dInicio->format('Y-m-d') !== $inicio || ($fin !== '' && (!$dFin || $dFin->format('Y-m-d') !== $fin))) {
+                    throw new RuntimeException('Hay una fecha de realización inválida.');
+                }
+                if ($fin !== '' && $fin < $inicio) throw new RuntimeException('La fecha final no puede ser anterior a la inicial.');
+                $fechasValidas[] = [$inicio, $fin !== '' ? $fin : null, $horario !== '' ? $horario : null];
+            }
+            if (!$fechasValidas) throw new RuntimeException('Agrega al menos una fecha de realización.');
+
+            $nombresProfesores = $_POST['profesor_nombre'] ?? [];
+            $semblanzasProfesores = $_POST['profesor_semblanza'] ?? [];
+            $profesoresValidos = [];
+            foreach ($nombresProfesores as $i => $nombre) {
+                $nombre = trim($nombre);
+                $semblanzaProfesor = trim($semblanzasProfesores[$i] ?? '');
+                if ($nombre === '' && $semblanzaProfesor === '') continue;
+                if ($nombre === '' || mb_strlen($nombre) > 200) throw new RuntimeException('Cada profesor debe tener un nombre de máximo 200 caracteres.');
+                $profesoresValidos[] = [$nombre, $semblanzaProfesor !== '' ? $semblanzaProfesor : null];
             }
 
-            $stmt = $connect->prepare("UPDATE educacion_recursos SET activo = ? WHERE id = ?");
-            $stmt->bind_param('ii', $estado, $id);
-            $stmt->execute();
-            $stmt->close();
+            // Recuperar la imagen actual desde BD; no confiar en campos ocultos.
+            $imagenActualActividad = null;
+            if ($id > 0) {
+                $consultaImagen = $connect->prepare("SELECT imagen FROM actividades_academicas WHERE id = ? LIMIT 1");
+                if (!$consultaImagen) {
+                    throw new RuntimeException('No fue posible consultar la imagen actual de la actividad.');
+                }
+                $consultaImagen->bind_param('i', $id);
+                $consultaImagen->execute();
+                $registroImagen = $consultaImagen->get_result()->fetch_assoc();
+                $consultaImagen->close();
+                if (!$registroImagen) {
+                    throw new RuntimeException('La actividad que intentas editar no existe.');
+                }
+                $imagenActualActividad = $registroImagen['imagen'] ?: null;
+            }
 
-            educacionRedirigir('Se actualizó el estado del recurso.');
+            $imagenActividad = educacionObtenerArchivo(
+                $_FILES['imagen_actividad'] ?? [],
+                $imagenActualActividad,
+                $educacionDirectorioImagenesActividad,
+                $educacionRutaImagenesActividad,
+                'actividad_',
+                'imagen',
+                $educacionMaximoImagenActividad,
+                false
+            );
+
+            $connect->begin_transaction();
+            try {
+                if ($id > 0) {
+                    $check = $connect->prepare("SELECT id FROM actividades_academicas WHERE id = ? LIMIT 1");
+                    $check->bind_param('i', $id); $check->execute();
+                    $existe = $check->get_result()->fetch_assoc(); $check->close();
+                    if (!$existe) throw new RuntimeException('La actividad que intentas editar no existe.');
+                    $sql = "UPDATE actividades_academicas SET tipo=?, titulo=?, fecha_limite_inicio=?, fecha_limite_fin=?, enlace_registro=?, duracion_horas=?, responsable_nombre=?, responsable_semblanza=?, objetivos=?, modalidad=?, cupo_maximo=?, requerimientos_tecnicos=?, requisitos_ingreso=?, requisitos_permanencia=?, requisitos_egreso=?, criterios_evaluacion=?, costo=?, imagen=?, micrositio_url=?, temario_tipo=?, temario_texto=?, mostrar_carrusel=?, orden_carrusel=?, publicado=? WHERE id=?";
+                    $stmt = $connect->prepare($sql);
+                    $stmt->bind_param('sssssdssssissssssssssiiii', $tipo,$titulo,$fechaLimiteInicio,$fechaLimiteFin,$enlaceRegistro,$duracion,$responsable,$semblanza,$objetivos,$modalidad,$cupo,$requerimientos,$ingreso,$permanencia,$egreso,$evaluacion,$costo,$imagenActividad,$micrositio,$temarioTipo,$temarioTexto,$mostrarCarrusel,$ordenCarrusel,$publicado,$id);
+                    $stmt->execute(); $stmt->close();
+                } else {
+                    $sql = "INSERT INTO actividades_academicas (tipo,titulo,fecha_limite_inicio,fecha_limite_fin,enlace_registro,duracion_horas,responsable_nombre,responsable_semblanza,objetivos,modalidad,cupo_maximo,requerimientos_tecnicos,requisitos_ingreso,requisitos_permanencia,requisitos_egreso,criterios_evaluacion,costo,imagen,micrositio_url,temario_tipo,temario_texto,mostrar_carrusel,orden_carrusel,publicado) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+                    $stmt = $connect->prepare($sql);
+                    $stmt->bind_param('sssssdssssissssssssssiii', $tipo,$titulo,$fechaLimiteInicio,$fechaLimiteFin,$enlaceRegistro,$duracion,$responsable,$semblanza,$objetivos,$modalidad,$cupo,$requerimientos,$ingreso,$permanencia,$egreso,$evaluacion,$costo,$imagenActividad,$micrositio,$temarioTipo,$temarioTexto,$mostrarCarrusel,$ordenCarrusel,$publicado);
+                    $stmt->execute(); $id = $connect->insert_id; $stmt->close();
+                }
+
+                $del = $connect->prepare("DELETE FROM actividad_fechas WHERE id_actividad = ?");
+                $del->bind_param('i', $id); $del->execute(); $del->close();
+                $insFecha = $connect->prepare("INSERT INTO actividad_fechas (id_actividad,fecha_inicio,fecha_fin,horario,orden) VALUES (?,?,?,?,?)");
+                foreach ($fechasValidas as $orden => $f) {
+                    $insFecha->bind_param('isssi', $id, $f[0], $f[1], $f[2], $orden); $insFecha->execute();
+                }
+                $insFecha->close();
+
+                $del = $connect->prepare("DELETE FROM actividad_profesores WHERE id_actividad = ?");
+                $del->bind_param('i', $id); $del->execute(); $del->close();
+                $insProfesor = $connect->prepare("INSERT INTO actividad_profesores (id_actividad,nombre,semblanza,orden) VALUES (?,?,?,?)");
+                foreach ($profesoresValidos as $orden => $prof) {
+                    $insProfesor->bind_param('issi', $id, $prof[0], $prof[1], $orden); $insProfesor->execute();
+                }
+                $insProfesor->close();
+
+                // Los campos ampliados se guardan únicamente para actividades tipo diplomado.
+                if ($tipo === 'diplomado') {
+                    $camposDiplomado = [
+                        'edicion' => trim($_POST['diplomado_edicion'] ?? '') ?: null,
+                        'horas_tiempo_completo' => trim($_POST['horas_tiempo_completo'] ?? '') ?: null,
+                        'horas_medio_tiempo' => trim($_POST['horas_medio_tiempo'] ?? '') ?: null,
+                        'modalidades_participacion' => trim($_POST['modalidades_participacion'] ?? '') ?: null,
+                        'modalidad_asistencia' => trim($_POST['modalidad_asistencia'] ?? '') ?: null,
+                        'publico_objetivo' => trim($_POST['publico_objetivo'] ?? '') ?: null,
+                        'perfil_ingreso' => trim($_POST['perfil_ingreso'] ?? '') ?: null,
+                        'opcion_titulacion' => trim($_POST['opcion_titulacion'] ?? '') ?: null,
+                        'grupo_minimo' => trim($_POST['grupo_minimo'] ?? '') === '' ? null : (int)$_POST['grupo_minimo'],
+                        'acreditacion' => trim($_POST['acreditacion'] ?? '') ?: null,
+                        'fecha_resultados' => trim($_POST['fecha_resultados'] ?? '') ?: null,
+                        'fecha_inicio_clases' => trim($_POST['fecha_inicio_clases'] ?? '') ?: null,
+                        'fecha_fin_clases' => trim($_POST['fecha_fin_clases'] ?? '') ?: null,
+                        'fecha_inicio_pagos' => trim($_POST['fecha_inicio_pagos'] ?? '') ?: null,
+                        'fecha_fin_pagos' => trim($_POST['fecha_fin_pagos'] ?? '') ?: null,
+                        'fecha_clausura' => trim($_POST['fecha_clausura'] ?? '') ?: null,
+                        'precios_detalle' => trim($_POST['precios_detalle'] ?? '') ?: null,
+                        'metodos_pago' => trim($_POST['metodos_pago'] ?? '') ?: null,
+                        'becas' => trim($_POST['becas'] ?? '') ?: null,
+                        'descuentos' => trim($_POST['descuentos'] ?? '') ?: null,
+                        'instrucciones_pago' => trim($_POST['instrucciones_pago'] ?? '') ?: null,
+                        'documentacion_requerida' => trim($_POST['documentacion_requerida'] ?? '') ?: null,
+                        'proceso_inscripcion' => trim($_POST['proceso_inscripcion'] ?? '') ?: null,
+                        'periodos_atencion' => trim($_POST['periodos_atencion'] ?? '') ?: null,
+                        'correo_contacto' => trim($_POST['correo_contacto'] ?? '') ?: null
+                    ];
+                    if ($camposDiplomado['grupo_minimo'] !== null && $camposDiplomado['grupo_minimo'] < 0) {
+                        throw new RuntimeException('El grupo mínimo no puede ser negativo.');
+                    }
+                    foreach (['fecha_resultados','fecha_inicio_clases','fecha_fin_clases','fecha_inicio_pagos','fecha_fin_pagos','fecha_clausura'] as $campoFecha) {
+                        if ($camposDiplomado[$campoFecha] !== null) {
+                            $fechaValida = DateTime::createFromFormat('Y-m-d', $camposDiplomado[$campoFecha]);
+                            if (!$fechaValida || $fechaValida->format('Y-m-d') !== $camposDiplomado[$campoFecha]) {
+                                throw new RuntimeException('Una de las fechas adicionales del diplomado no es válida.');
+                            }
+                        }
+                    }
+                    if ($camposDiplomado['fecha_inicio_pagos'] && $camposDiplomado['fecha_fin_pagos'] && $camposDiplomado['fecha_fin_pagos'] < $camposDiplomado['fecha_inicio_pagos']) {
+                        throw new RuntimeException('El fin del periodo de pagos no puede ser anterior al inicio.');
+                    }
+                    $stmtDip = $connect->prepare("INSERT INTO actividad_diplomado_detalles (
+                        id_actividad, edicion, horas_tiempo_completo, horas_medio_tiempo,
+                        modalidades_participacion, modalidad_asistencia, publico_objetivo, perfil_ingreso,
+                        opcion_titulacion, grupo_minimo, acreditacion, fecha_resultados,
+                        fecha_inicio_clases, fecha_fin_clases, fecha_inicio_pagos, fecha_fin_pagos,
+                        fecha_clausura, precios_detalle, metodos_pago, becas, descuentos,
+                        instrucciones_pago, documentacion_requerida, proceso_inscripcion,
+                        periodos_atencion, correo_contacto
+                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    ON DUPLICATE KEY UPDATE
+                        edicion=VALUES(edicion), horas_tiempo_completo=VALUES(horas_tiempo_completo),
+                        horas_medio_tiempo=VALUES(horas_medio_tiempo), modalidades_participacion=VALUES(modalidades_participacion),
+                        modalidad_asistencia=VALUES(modalidad_asistencia), publico_objetivo=VALUES(publico_objetivo),
+                        perfil_ingreso=VALUES(perfil_ingreso), opcion_titulacion=VALUES(opcion_titulacion),
+                        grupo_minimo=VALUES(grupo_minimo), acreditacion=VALUES(acreditacion),
+                        fecha_resultados=VALUES(fecha_resultados), fecha_inicio_clases=VALUES(fecha_inicio_clases),
+                        fecha_fin_clases=VALUES(fecha_fin_clases), fecha_inicio_pagos=VALUES(fecha_inicio_pagos),
+                        fecha_fin_pagos=VALUES(fecha_fin_pagos), fecha_clausura=VALUES(fecha_clausura),
+                        precios_detalle=VALUES(precios_detalle), metodos_pago=VALUES(metodos_pago),
+                        becas=VALUES(becas), descuentos=VALUES(descuentos), instrucciones_pago=VALUES(instrucciones_pago),
+                        documentacion_requerida=VALUES(documentacion_requerida), proceso_inscripcion=VALUES(proceso_inscripcion),
+                        periodos_atencion=VALUES(periodos_atencion), correo_contacto=VALUES(correo_contacto)");
+                    $stmtDip->bind_param(
+                        'isddsssssissssssssssssssss',
+                        $id, $camposDiplomado['edicion'], $camposDiplomado['horas_tiempo_completo'],
+                        $camposDiplomado['horas_medio_tiempo'], $camposDiplomado['modalidades_participacion'],
+                        $camposDiplomado['modalidad_asistencia'], $camposDiplomado['publico_objetivo'],
+                        $camposDiplomado['perfil_ingreso'], $camposDiplomado['opcion_titulacion'],
+                        $camposDiplomado['grupo_minimo'], $camposDiplomado['acreditacion'],
+                        $camposDiplomado['fecha_resultados'], $camposDiplomado['fecha_inicio_clases'],
+                        $camposDiplomado['fecha_fin_clases'], $camposDiplomado['fecha_inicio_pagos'],
+                        $camposDiplomado['fecha_fin_pagos'], $camposDiplomado['fecha_clausura'],
+                        $camposDiplomado['precios_detalle'], $camposDiplomado['metodos_pago'],
+                        $camposDiplomado['becas'], $camposDiplomado['descuentos'],
+                        $camposDiplomado['instrucciones_pago'], $camposDiplomado['documentacion_requerida'],
+                        $camposDiplomado['proceso_inscripcion'], $camposDiplomado['periodos_atencion'],
+                        $camposDiplomado['correo_contacto']
+                    );
+                    $stmtDip->execute();
+                    $stmtDip->close();
+                } else {
+                    $stmtBorrarDip = $connect->prepare("DELETE FROM actividad_diplomado_detalles WHERE id_actividad = ?");
+                    $stmtBorrarDip->bind_param('i', $id);
+                    $stmtBorrarDip->execute();
+                    $stmtBorrarDip->close();
+                }
+                $connect->commit();
+            } catch (Throwable $e) {
+                $connect->rollback();
+                throw $e;
+            }
+            educacionRedirigir($id > 0 ? 'Se guardó la actividad académica.' : 'Se registró la actividad académica.');
         }
 
         else {
