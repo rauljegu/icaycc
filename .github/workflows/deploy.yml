@@ -1,4 +1,3 @@
-
 name: Despliegue ICAyCC a Debian
 
 on:
@@ -26,6 +25,6 @@ jobs:
           REMOTE_USER: ${{ secrets.DEPLOY_USER }}
           TARGET: ${{ secrets.DEPLOY_PATH }}
           SOURCE: ./
-          ARGS: "-rlDzvc --delete"      
-          EXCLUDE: "/.git/, /.github/, /includes/conexion.php, /config/config.php, /admin/includes/connect.php, /wp_content/,/wp-content/, /.env, index_bak_161126.php, portada_prueba_actualizada.php"
-         
+          ARGS: "-rlDzvc --delete"
+          EXCLUDE: "/.git/, /.github/, /includes/conexion.php, /config/config.php, /admin/includes/connect.php, /wp_content/, /wp-content/, /.env, index_bak_161126.php, portada_prueba_actualizada.php"
+          SCRIPT_AFTER: "sudo -n /usr/local/sbin/icaycc-storage-permissions"
