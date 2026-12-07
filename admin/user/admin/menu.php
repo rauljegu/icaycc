@@ -17,7 +17,7 @@
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav me-auto nav-pills">
                     <li class="nav-item ">
-                        <a class="nav-link<?php echo isset($active0) ? $active0 : ''; ?>" href="<?=$lev;?>index.php">Mi perfil</a>
+                        <a class="nav-link<?php echo isset($active0) ? $active0 : ''; ?>" href="<?=$lev;?>index.php">Inicio</a>
                     </li>
                     <li class="nav-item ">
                         <a class="nav-link <?php echo isset($active1) ? $active1 : ''; ?>" href="<?=$lev;?>secciones.php">Secciones</a>

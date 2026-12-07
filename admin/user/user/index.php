@@ -1,36 +1,22 @@
-<?php 
-include 'settings.php'; 
-	//$name =basename($_SERVER["PHP_SELF"]);	
-	
+<?php //
 
-// Iniciar sesión antes de cualquier salida
+	include 'settings.php'; 
+	$name =basename($_SERVER["PHP_SELF"]);	
+	$directorio = basename(__DIR__);
+	 include '../../includes/connect.php';
+	include '../../../config/config_admin.php';										 
+	$connect = $conn;
+	$mensajeActualidad = '';
+	
+/* ==========================================
+   ADMINISTRACIÓN DE ACTUALIDAD
+   ========================================== */
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// Verificar que exista una sesión autenticada
-if (!isset($_SESSION['login'])) {
-    header("Location: ../../index.php");
-    exit;
-}
-
-// Nombre del archivo actual
-$name = basename($_SERVER["PHP_SELF"]);
-$directorio = basename(__DIR__);
-// Cargar funciones de actualización
-require_once 'funciones1.php';
-
-// Procesar actualización antes de generar HTML
-if (
-    $_SERVER["REQUEST_METHOD"] === "POST" &&
-    isset($_GET["eq"]) &&
-    $_GET["eq"] == 1
-) {
-    actualizar();
-    exit;
-}
 ?>
-
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -38,7 +24,7 @@ if (
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Perfil de usuario">
 	<meta name="author" content="RdJG">
-    <title>Perfil de Usuario</title>
+    <title><?= $name1 = ucfirst(substr($name, 0, -4));?></title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
     <!-- Bootstrap 5 -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -48,270 +34,197 @@ if (
     
    
     <link href="../../assets/estilo.css" rel="stylesheet">
+    <link href="../../assets/cms.css" rel="stylesheet">
 </head>
 <body>
 	<nav class="navbar navbar-dark fixed-top" >
         <div class="container-fluid" id="menu-container">
             <?php 	include 'menu.php';
-					//include 'funciones1.php'; 
-					/*	if($_SERVER["REQUEST_METHOD"] == "POST" ){
-									 if($_GET["eq"] == 1 ){actualizar();}
-						}*/
 			?>
         </div>
     </nav>
 
-    <div class="container mt-5 pt-5 content">
-        <div class="row">
-            <div class="col-md-8 mx-auto">
-                <div class="card bg-primary text-white">
-                    <div class="card-header">Mi Perfil ICAyCC</div>
-                    <div class="card-body bg-light text-dark">
-                        <?php
-                       include '../../includes/connect.php';
-							$connect = $conn;
-                       
-                        $sql="SELECT foto FROM personal WHERE correo ='".$_SESSION['mail']."'";
-						//  echo $sql;
-                        $result = $conn->query($sql);
-						//$row= $result->fetch_assoc(); 
-						if($result->num_rows > 0) { //echo "hola";
-                            while($row = $result->fetch_assoc()) {
-                        ?>
-                        <div class="text-center">
-                            <img id="fotoPerfil" src="../../../investigadores/img/<?=$row["foto"];?>" class="img-thumbnail" width="150" alt="Foto de perfil">
-                            <br>
-                        </div> 
-						<?php   }
-						} else { /*echo "Algo paso".$sql;*/ } ?>
-						<form id="formFoto" action="subir_foto.php" method="POST" enctype="multipart/form-data" novalidate>
-							<input type="file" name="foto" id="inputFoto" accept="image/*" class="form-control mt-2" onchange="cambiarFoto()">
-							<input type="hidden" name="id_usuario" value="<?php echo $_SESSION['name']; ?>">
-							<input type="hidden" name="mail" value="<?php echo $_SESSION['mail']; ?>">
-							<button type="submit" class="btn btn-primary mt-2">Subir Foto</button>
-						</form>
-						<div id="overlay" class="d-none">
-							<div class="spinner-border text-light" role="status"></div>
-							<p class="mt-3 text-light">Subiendo imagen…</p>
-						</div>
 
-						<form id="registroForm" class="row g-3" method="POST" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']."?eq=1&id=".$_SESSION['id']); ?>">
-						<?php
-						$sql1="SELECT * FROM personal WHERE correo ='".$_SESSION['mail']."'";
-						include '../../includes/connect.php';
-							$connect = $conn;
-						//echo $sql1;
-						$result1 = $conn->query($sql1);
-						if ($result1->num_rows > 0) {
-                            while($row1= $result1->fetch_assoc()) { ?>
-								<h3 class="mt-3">Nombre: <?=$row1["nombres"]." ".$row1["apellido_paterno"]." ".$row1["apellido_materno"];?></h3>
-								    <div class="input-group mb-3">
-										<span class="input-group-text">Nombre(s) Apellidos</span>
-										<input type="text" class="form-control" name="name" value="<?=$row1["nombres"];?>" required>
-										<input type="text" class="form-control" name="paterno" value="<?=$row1["apellido_paterno"];?>" required>
-										<input type="text" class="form-control" name="materno" value="<?=$row1["apellido_materno"];?>" >
-										<div class="invalid-feedback">Todos los campos de nombre y apellidos son obligatorios.</div>
-									</div>
+<div class="container-fluid cms-shell content">
+    <div class="cms-layout">
 
-									<div class="input-group mb-3">
-										<span class="input-group-text" id="basic-addon1">Correo/usuario @</span>
-										<input type="email" class="form-control" placeholder="user@server.com" aria-label="Username"
-											aria-describedby="basic-addon1" name="correo" value="<?=$row1["correo"];?>" 
-											 pattern="[a-zA-Z0-9._%+]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}" required>
-										<div class="invalid-feedback">Ingrese un correo válido.</div>
-									</div>
-									<div class="input-group mb-3">
-										<span class="input-group-text" id="basic-addon1">Tel&eacute;fono:</span>
-										<input type="telefono" class="form-control" placeholder="5512344567" aria-label="telefono"
-											aria-describedby="basic-addon1" name="telefono" value="<?=$row1["telefono"];?>" 
-											  required>										
-									</div>
-									<div class="input-group mb-3">
-										<span class="input-group-text" id="basic-addon1">Extensi&oacute;n:</span>
-										<input type="telefono" class="form-control" placeholder="01234" aria-label="telefono"
-											aria-describedby="basic-addon1" name="extension" value="<?=$row1["extension"];?>" 
-											  required>										
-									</div>
-									
-									
-									<!-- Grado académico -->
-									<div class="col-12">
-										<label for="grado" class="form-label">Grado académico</label>
-										<select name="grado" id="grado" class="form-select" required>
-											<option value="">Seleccione un grado académico</option>
-											<option value="Lic."
-												<?= ($row1["grado_academico"] == "Lic.") ? "selected" : ""; ?>>
-												Licenciatura
-											</option>
-											<option value="Mtro(a)."
-												<?= ($row1["grado_academico"] == "Mtro(a).") ? "selected" : ""; ?>>
-												Maestría
-											</option>
-											<option value="Dr(a)."
-												<?= ($row1["grado_academico"] == "Dr(a).") ? "selected" : ""; ?>>
-												Doctorado
-											</option>
-											<option value="Sin estudios profesionales"
-												<?= ($row1["grado_academico"] == "Sin estudios profesionales") ? "selected" : ""; ?>>
-												Sin estudios profesionales
-											</option>
-										</select>
-									</div>
+        <!-- Navegación lateral de las secciones públicas -->
+        <aside class="cms-sidebar" aria-label="Navegación de secciones">
+            <div class="cms-sidebar-title">Administración de contenidos</div>
+            <nav class="cms-nav" id="cmsSectionNav">
+                <button type="button" class="cms-nav-button active"
+                        data-section="inicio" aria-current="page">
+                    <i class="fa-solid fa-house"></i> Inicio
+                </button>
 
-									<!-- Perfiles académicos -->
-									<div class="col-12">
-										<div class="row g-3">
+</div>
+            </nav>
+        </aside>
 
-											<!-- Google Scholar -->
-											<div class="col-12 col-md-6 col-xl-3">
-												<label for="scholar" class="form-label">Google Scholar</label>
-												<input type="text"
-													   name="scholar"
-													   id="scholar"
-													   class="form-control"
-													   placeholder="Google Scholar"
-													   value="<?= htmlspecialchars($row1["scholar"] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
-											</div>
+        <!-- Área principal de trabajo -->
+        <main class="cms-main">
 
-											<!-- ResearchGate -->
-											<div class="col-12 col-md-6 col-xl-3">
-												<label for="researchgate" class="form-label">ResearchGate</label>
-												<input type="text"
-													   name="researchgate"
-													   id="researchgate"
-													   class="form-control"
-													   placeholder="ResearchGate"
-													   value="<?= htmlspecialchars($row1["researchgate"] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
-											</div>
-
-											<!-- ORCID -->
-											<div class="col-12 col-md-6 col-xl-3">
-												<label for="orcid" class="form-label">ORCID</label>
-												<input type="text"
-													   name="orcid"
-													   id="orcid"
-													   class="form-control"
-													   placeholder="ORCID"
-													   value="<?= htmlspecialchars($row1["orcid"] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
-											</div>
-
-											<!-- Scopus -->
-											<div class="col-12 col-md-6 col-xl-3">
-												<label for="scopus" class="form-label">Scopus</label>
-												<input type="text"
-													   name="scopus"
-													   id="scopus"
-													   class="form-control"
-													   placeholder="Scopus"
-													   value="<?= htmlspecialchars($row1["scopus"] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
-											</div>
-
-										</div>
-									</div>
-									
-									<div class="col-12">
-											<span class="input-group-text">Semblanza</span>
-											<textarea name="semblanza" class="form-control" placeholder="Rese&ntilde;a"><?=$res=$row1["semblanza"];?></textarea>
-									</div>
-
-						<?php	}
-						?>
-													<?php 
-						} ?>
-						<input type="submit" class="btn btn-primary"value="Actualizar">
-						</form>
-						<br>
-						<br>
-						<br>
-						<?php //include'cambiarpass.php';?>
-                    </div>
+            <section class="cms-section active" id="cms-inicio">
+                <div class="cms-page-heading">
+                    <h1>INICIO</h1>
+                    <p>Administración de las secciones públicas del sitio del ICAyCC.</p>
                 </div>
-            </div>
-        </div>
+                <div class="cms-welcome">
+                    <h2 class="h5 text-dark">
+                        <i class="fa-regular fa-pen-to-square me-2"></i>
+                        Bienvenido al administrador de contenidos
+                    </h2>
+                    <p class="mb-0 text-secondary">
+                        Selecciona una sección del menú para consultar y editar
+                        la información que se publica en el sitio web.
+                    </p>
+                </div>
+            </section>
+
+
+        </main>
     </div>
-				<?php		
-				if (isset($_GET['response'])) {
-					$responseJson = urldecode($_GET['response']);
-					$response = json_decode($responseJson, true);
+</div>
 
-					if ($response) {
-						echo "<script>
-							document.addEventListener('DOMContentLoaded', function() {
-								const Toast = Swal.mixin({
-									toast: true,
-									position: 'center',
-									showConfirmButton: false,
-									timer: 3000,
-									timerProgressBar: true,
-									didOpen: (toast) => {
-										toast.onmouseenter = Swal.stopTimer;
-										toast.onmouseleave = Swal.resumeTimer;
-									}
-								});
-
-								Toast.fire({
-									icon: '" . ($response['status'] === 'success' ? 'success' : 'warning') . "',
-									title: '" . addslashes($response['message']) . "'
-								});
-
-								// Redirigir después de mostrar el toast
-								//setTimeout(() => {
-								//	window.location.href = 'index.php';
-							//	}, 1);
-							});
-						</script>";
-					}
-				}
-						 
-				?>
-	<?php include'footer.php';?>
+<?php include'footer.php';?>
 
     <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 
-</body>
-</html>
+
 <script>
-      document.getElementById("formFoto").addEventListener("submit", function (e) {
-    e.preventDefault();
-    
-    let formData = new FormData(this);
-	fetch("subir_foto.php", {
-        method: "POST",
-        body: formData
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.status === "success") {
-            Swal.fire({
-                title: "Éxito",
-                text: data.mensaje,
-                icon: "success",
-                confirmButtonText: "Aceptar"
-            }).then(() => {
-                location.reload(); // 👈 recarga aquí
-            });
-        } else {
-            Swal.fire("Error", data.mensaje, "error");
+
+document.addEventListener('DOMContentLoaded', function () {
+
+    const botones = document.querySelectorAll(
+        '#cmsSectionNav [data-section]'
+    );
+
+    const secciones = document.querySelectorAll('.cms-section');
+
+    // ==========================================
+    // FUNCIÓN PARA ACTIVAR UNA SECCIÓN
+    // ==========================================
+
+    function activarSeccion(destino) {
+
+        const panel = document.getElementById('cms-' + destino);
+
+        // Si no existe el panel solicitado, mostrar Inicio
+        if (!panel) {
+            destino = 'inicio';
         }
-    })
-    .catch(error => {
-        console.error("Error:", error);
-        Swal.fire("Error", "Hubo un problema al subir la foto.", "error");
+
+        botones.forEach(function (boton) {
+
+            const activo = boton.dataset.section === destino;
+
+            boton.classList.toggle('active', activo);
+
+            if (activo) {
+                boton.setAttribute('aria-current', 'page');
+            } else {
+                boton.removeAttribute('aria-current');
+            }
+
+        });
+
+        secciones.forEach(function (seccion) {
+
+            seccion.classList.toggle(
+                'active',
+                seccion.id === 'cms-' + destino
+            );
+
+        });
+
+    }
+
+    // ==========================================
+    // EVENTOS DEL MENÚ LATERAL
+    // ==========================================
+
+    botones.forEach(function (boton) {
+
+        boton.addEventListener('click', function () {
+
+            const destino = this.dataset.section;
+
+            activarSeccion(destino);
+
+            // Actualizar la URL sin recargar la página
+            const url = new URL(window.location.href);
+
+            url.searchParams.set('seccion', destino);
+
+            history.replaceState(null, '', url);
+
+        });
+
     });
+	// ==========================================
+// ACCESOS RÁPIDOS DE COMUNICACIÓN
+// ==========================================
+
+document.querySelectorAll('.cms-quick-link').forEach(function (enlace) {
+
+    enlace.addEventListener('click', function (e) {
+
+        e.preventDefault();
+
+        const destino = this.dataset.target;
+
+        // Activar Comunicación
+        activarSeccion('comunicacion');
+
+        // Actualizar URL
+        const url = new URL(window.location.href);
+        url.searchParams.set('seccion', 'comunicacion');
+        url.hash = destino;
+        history.replaceState(null, '', url);
+
+        // Desplazarse al módulo
+        requestAnimationFrame(function () {
+
+            const elemento = document.getElementById(destino);
+
+            if (elemento) {
+                elemento.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'start'
+                });
+            }
+
+            // Enfocar el campo de título al elegir Nueva publicación
+            const campo = enlace.dataset.focus;
+
+            if (campo) {
+                setTimeout(function () {
+                    const input = document.getElementById(campo);
+                    if (input) input.focus();
+                }, 500);
+            }
+
+        });
+
+    });
+
 });
 
-function cambiarFoto() {
-    const input = document.getElementById('inputFoto');
-    const img = document.getElementById('fotoPerfil');
-    if (input.files && input.files[0]) {
-        const reader = new FileReader();
-        reader.onload = function (e) {
-            img.src = e.target.result;
-        };
-        reader.readAsDataURL(input.files[0]);
-    }
-}
+    // ==========================================
+    // RECUPERAR SECCIÓN AL CARGAR LA PÁGINA
+    // ==========================================
 
-    </script>
+    const parametros = new URLSearchParams(window.location.search);
 
+    const seccionInicial = parametros.get('seccion') || 'inicio';
+
+    activarSeccion(seccionInicial);
+
+});
+
+</script>
+
+</body>
+</html>
+	
