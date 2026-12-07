@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Ejecutado como root. La configuración local se instala una sola vez.
+set -Eeuo pipefail
+
+CONFIG='/etc/icaycc/storage.conf'
+if [[ ! -r "$CONFIG" ]]; then
+    echo "ERROR: falta $CONFIG. Ejecuta primero install-storage-permissions.sh como root." >&2
+    exit 1
+fi
+
+mapfile -t CFG < "$CONFIG"
+DOCROOT="${CFG[0]:-}"
+PHP_USER="${CFG[1]:-}"
+
+if [[ -z "$DOCROOT" || -z "$PHP_USER" || ! -d "$DOCROOT" ]]; then
+    echo "ERROR: configuración incompleta en $CONFIG." >&2
+    exit 1
+fi
+DOCROOT="$(realpath -e "$DOCROOT")"
+MANIFEST="$DOCROOT/config/upload-directories.txt"
+
+command -v setfacl >/dev/null || { echo 'ERROR: falta setfacl.' >&2; exit 1; }
+id "$PHP_USER" >/dev/null 2>&1 || { echo "ERROR: no existe el usuario PHP $PHP_USER." >&2; exit 1; }
+[[ -r "$MANIFEST" ]] || { echo "ERROR: no se encuentra $MANIFEST." >&2; exit 1; }
+
+SELINUX=0
+if command -v getenforce >/dev/null 2>&1 && [[ "$(getenforce)" == 'Enforcing' ]]; then
+    SELINUX=1
+    command -v semanage >/dev/null || {
+        echo 'ERROR: SELinux está Enforcing pero falta semanage (policycoreutils-python-utils).' >&2
+        exit 1
+    }
+fi
+
+count=0
+while IFS= read -r relative || [[ -n "$relative" ]]; do
+    relative="${relative%%#*}"
+    relative="$(printf '%s' "$relative" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+    [[ -z "$relative" ]] && continue
+
+    # Solo rutas relativas simples dentro del DocumentRoot.
+    if [[ "$relative" == /* || "$relative" == *'..'* || "$relative" == *$'\t'* ]]; then
+        echo "ERROR: ruta no permitida en el manifiesto: $relative" >&2
+        exit 1
+    fi
+
+    target="$DOCROOT/$relative"
+    # Resolver componentes existentes (incluidos symlinks) antes de crear nada.
+    target_real="$(realpath -m "$target")"
+    case "$target_real" in
+        "$DOCROOT"/*) ;;
+        *) echo "ERROR: la ruta sale del DocumentRoot: $relative" >&2; exit 1 ;;
+    esac
+    mkdir -p -- "$target_real"
+    target_real="$(realpath -e "$target_real")"
+
+    # ACL para contenidos existentes y ACL predeterminada para futuras cargas.
+    setfacl -R -m "u:${PHP_USER}:rwX" -- "$target_real"
+    find "$target_real" -type d -exec setfacl -m "d:u:${PHP_USER}:rwx" {} +
+
+    if (( SELINUX )); then
+        rule="${target_real}(/.*)?"
+        if semanage fcontext -a -t httpd_sys_rw_content_t "$rule" 2>/dev/null; then
+            :
+        else
+            semanage fcontext -m -t httpd_sys_rw_content_t "$rule"
+        fi
+        restorecon -RF "$target_real"
+    fi
+
+    if ! runuser -u "$PHP_USER" -- test -w "$target_real"; then
+        echo "ERROR: $PHP_USER no tiene escritura en: $relative" >&2
+        exit 1
+    fi
+    printf 'OK: %s (PHP: %s)\n' "$relative" "$PHP_USER"
+    count=$((count + 1))
+done < "$MANIFEST"
+
+(( count > 0 )) || { echo 'ERROR: el manifiesto no contiene directorios.' >&2; exit 1; }
+echo "Permisos de almacenamiento revisados: $count directorios."

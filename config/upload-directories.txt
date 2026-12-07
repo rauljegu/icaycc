@@ -1,0 +1,9 @@
+# Rutas relativas a la raíz del proyecto que PHP necesita modificar.
+# Una ruta por línea. No agregar directorios de recursos estáticos.
+investigadores/img
+secretarias/img
+secretarias/sources
+quienes/img
+quienes/sources
+ensenanza/docs
+ensenanza/img/servicios
