@@ -168,14 +168,22 @@ $mensajeAcademica = $_GET['academica_info'] ?? '';
 
                     <div class="mb-3">
 
-                        <img
-                            src="<?= $imagenPublica ?>?v=<?= @filemtime('/var/www/icaycc/html/secretarias/img/academica.jpg') ?: time() ?>"
-                            id="previewAcademica"
-                            class="img-fluid rounded border"
-                            style="max-width: 350px; max-height: 250px; object-fit: contain;"
-                            alt="Imagen actual de Secretaría Académica"
-                        >
+                       <?php
+							$raizSitio = dirname(__DIR__, 4);
+							$archivoImagen = $raizSitio . '/secretarias/img/academica.jpg';
 
+							$versionImagen = is_file($archivoImagen)
+								? filemtime($archivoImagen)
+								: time();
+							?>
+
+							<img
+								src="<?= $imagenPublica ?>?v=<?= $versionImagen ?>"
+								id="previewAcademica"
+								class="img-fluid rounded border"
+								style="max-width: 350px; max-height: 250px; object-fit: contain;"
+								alt="Imagen actual de Secretaría Académica"
+							>
                     </div>
 
                     <input

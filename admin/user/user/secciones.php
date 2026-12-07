@@ -4,6 +4,7 @@
 	$name =basename($_SERVER["PHP_SELF"]);	
 	$directorio = basename(__DIR__);
 	 include '../../includes/connect.php';
+	 include '../../../config/config_admin.php';
 	$connect = $conn;
 	$mensajeActualidad = '';
 	require_once __DIR__ . '/actualidad_procesar.php';

@@ -77,7 +77,15 @@ $idSecretaria = (int)$secretaria['id_secretarias'];
 // 5. PROCESAR IMAGEN (OPCIONAL)
 // ==========================================
 
-$directorioImagen = '/var/www/icaycc/html/secretarias/img';
+// Identificar el tipo de usuario desde el directorio padre de cms
+$tipoUsuario = basename(dirname(__DIR__));
+
+// Obtener la raíz del sitio, independientemente del tipo de usuario
+$raizSitio = dirname(__DIR__, 4);
+
+// Directorio físico de imágenes
+$directorioImagen = $raizSitio . '/secretarias/img';
+
 $nombreImagen = 'academica.jpg';
 
 $hayImagen = isset($_FILES['imagen']) &&
