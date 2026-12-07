@@ -11,8 +11,8 @@
 	require_once __DIR__ . '/transparencia_procesar.php';
 	require_once __DIR__ . '/cms/academica_procesar.php';
 	require_once __DIR__ . '/cms/academica_actas_procesar.php';
-	require_once dirname(__DIR__) . '/admin/cms/administrativa_procesar.php';
-	require_once dirname(__DIR__) . '/admin/cms/tecnica_procesar.php';
+	require_once __DIR__ . '/cms/administrativa_procesar.php';
+	require_once __DIR__ . '/cms/tecnica_procesar.php';
 	require_once __DIR__ . '/cms/investigacion_procesar.php';
 	require_once __DIR__ . '/cms/educacion_procesar.php';
 /* ==========================================
@@ -183,7 +183,7 @@ require_once __DIR__ . '/agenda_admin.php';
                     <h1>Secretaría Administrativa</h1>
                     <p>Administración de la información general de las secretarías del Instituto.</p>
                 </div>
-                <?php include dirname(__DIR__) . '/admin/cms/administrativa_admin.php'; ?>
+                <?php include __DIR__ . '/cms/administrativa_admin.php'; ?>
             </section> 
 			
 			<section class="cms-section" id="cms-secretaria-tecnica">
@@ -191,7 +191,7 @@ require_once __DIR__ . '/agenda_admin.php';
                     <h1>Secretaría Técnica</h1>
                     <p>Administración de la información general de las secretarías del Instituto.</p>
                 </div>
-               <?php include dirname(__DIR__) . '/admin/cms/tecnica_admin.php'; ?>
+               <?php include __DIR__ . '/cms/tecnica_admin.php'; ?>
             </section>
 
 			<section class="cms-section" id="cms-investigacion">
