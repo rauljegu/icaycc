@@ -27,6 +27,7 @@ $urlRetorno = basename($_SERVER['PHP_SELF']) . '?seccion=quienes-somos';
 if (empty($_SESSION['csrf_direccion'])) {
     $_SESSION['csrf_direccion'] = bin2hex(random_bytes(32));
 }
+
 function direccionRedirigir(string $estado): void
 {
     global $urlRetorno;
@@ -96,31 +97,55 @@ function direccionValidarArchivo(
     return null;
 }
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+// Procesar únicamente operaciones válidas del módulo Dirección
+$accionesDireccion = [
+    'imagen',
+    'plan',
+    'manual',
+    'reglamento'
+];
+
+$accion = $_POST['accion_direccion'] ?? '';
+
+if (
+    $_SERVER['REQUEST_METHOD'] !== 'POST' ||
+    !in_array($accion, $accionesDireccion, true)
+) {
     return;
 }
 
+
+
+// Validar sesión y permisos
+require_once dirname(__DIR__, 2) . '/includes/functions.php';
+
+if (!isset($chss) || !($chss instanceof Login)) {
+    $chss = new Login();
+}
+
+if (!$chss->SessionCheck()) {
+    header('Location: /admin/includes/logout.php');
+    exit;
+}
+
+// Validar acceso dinámico a Quiénes Somos
+if (!$chss->CanAccessSection('quienes-somos')) {
+    http_response_code(403);
+    exit('No tienes autorización para modificar estos contenidos.');
+}
 // Validar token CSRF
 $token = (string)($_POST['csrf_direccion'] ?? '');
 
-if (!hash_equals($_SESSION['csrf_direccion'], $token)) {
+
+
+if (
+    empty($_SESSION['csrf_direccion']) ||
+    !hash_equals($_SESSION['csrf_direccion'], $token)
+) {
     direccionRedirigir('error_csrf');
 }
 
-$token = (string)($_POST['csrf_direccion'] ?? '');
-
-if (
-    !hash_equals($_SESSION['csrf_direccion'], $token)
-) {
-    http_response_code(403);
-    exit('La solicitud no es válida. Recarga la página e inténtalo nuevamente.');
-}
-// Verificar permiso de edición del grupo Quiénes somos
-if (!isset($puedeEditarQuienesSomos) || !$puedeEditarQuienesSomos) {
-    http_response_code(403);
-    exit('No tienes permiso para modificar estos contenidos.');
-}
-$accion = $_POST['accion_direccion'] ?? '';
+//$accion = $_POST['accion_direccion'] ?? '';
 
 try {
 

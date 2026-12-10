@@ -7,10 +7,33 @@ if (session_status() === PHP_SESSION_NONE) {
     require_once dirname(__DIR__, 3) . '/includes/session_config.php';
 }
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' ||
-    ($_POST['accion_academica'] ?? '') !== 'guardar_informacion') {
+require_once dirname(__DIR__, 3) . '/includes/functions.php';
+
+// Comprobar que exista una operación válida
+if (
+    $_SERVER['REQUEST_METHOD'] !== 'POST' ||
+    ($_POST['accion_academica'] ?? '') !== 'guardar_informacion'
+) {
     return;
 }
+
+// Recuperar instancia de Login
+if (!isset($chss) || !($chss instanceof Login)) {
+    $chss = new Login();
+}
+
+// Validar sesión
+if (!$chss->SessionCheck()) {
+    header('Location: /admin/includes/logout.php');
+    exit;
+}
+
+// Validar acceso completo a Secretaría Académica
+if (!$chss->CanAccessArea('SECRETARIA_ACADEMICA', 'puede_ver')) {
+    http_response_code(403);
+    exit('No tienes autorización para modificar Secretaría Académica.');
+}
+
 
 function academicaInfoRedirigir(string $estado): void
 {

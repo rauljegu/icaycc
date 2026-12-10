@@ -221,15 +221,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'reemplazar_acta',
         'eliminar_acta'
     ];
+// Ignorar cualquier POST que no pertenezca al módulo de Actas.
+if (!in_array($accion, $accionesActas, true)) {
+    return;
+}
+ // Validar sesión y permisos únicamente para operaciones de Actas.
+require_once dirname(__DIR__, 3) . '/includes/functions.php';
 
-    if (!in_array($accion, $accionesActas, true)) {
-        return;
-    }
+if (!isset($chss) || !($chss instanceof Login)) {
+    $chss = new Login();
+}
 
-    // Validar CSRF únicamente cuando el POST pertenece a Actas.
-    academicaActasValidarToken();
+// Validar sesión
+if (!$chss->SessionCheck()) {
+    header('Location: /admin/includes/logout.php');
+    exit;
+}
 
-    try {
+// Validar acceso a Secretaría Académica
+if (!$chss->CanAccessArea('SECRETARIA_ACADEMICA', 'puede_ver')) {
+    http_response_code(403);
+    exit('No tienes autorización para administrar las actas de Secretaría Académica.');
+}
+
+// Validar CSRF únicamente cuando el POST pertenece a Actas.
+academicaActasValidarToken();
+
+try {
 
         /* ======================================
            1. REGISTRAR O EDITAR AÑO

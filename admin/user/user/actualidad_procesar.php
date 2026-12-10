@@ -27,6 +27,27 @@ unset($_SESSION['mensaje_actualidad']);
    REGISTRAR / ACTUALIZAR PUBLICACIÓN
    ========================================== */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guardar_actualidad'])) {
+
+    // Cargar funciones de autenticación y permisos
+    require_once dirname(__DIR__, 2) . '/includes/functions.php';
+
+    // Recuperar instancia de Login
+    if (!isset($chss) || !($chss instanceof Login)) {
+        $chss = new Login();
+    }
+
+    // Validar sesión
+    if (!$chss->SessionCheck()) {
+        header('Location: /admin/includes/logout.php');
+        exit;
+    }
+
+    // Validar acceso al área de Comunicación
+    if (!$chss->CanAccessArea('COMUNICACION', 'puede_ver')) {
+        http_response_code(403);
+        exit('No tienes autorización para administrar Actualidad.');
+    }
+
     $imagenNuevaFisica = null;
 
     try {

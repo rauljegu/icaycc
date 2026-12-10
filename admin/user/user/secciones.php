@@ -7,29 +7,12 @@
 	// PERMISOS DEL APARTADO QUIÉNES SOMOS
 	// ==========================================
 
-	// Áreas autorizadas para administrar este apartado
-	$areasQuienesSomos = [
-		'DIRECCION',
-		'SECRETARIA_ACADEMICA',
-		'COMUNICACION'
-	];
+// Permisos dinámicos para Quiénes Somos
+$puedeVerQuienesSomos = $chss->CanAccessSection('quienes-somos');
 
-	// Comprobar si puede consultar el apartado
-	$puedeVerQuienesSomos = false;
+// El acceso al área permite todas las operaciones
+$puedeEditarQuienesSomos = $puedeVerQuienesSomos;
 
-	// Comprobar si puede editar el apartado
-	$puedeEditarQuienesSomos = false;
-
-	foreach ($areasQuienesSomos as $area) {
-
-		if ($chss->CanAccessArea($area, 'puede_ver')) {
-			$puedeVerQuienesSomos = true;
-		}
-
-		if ($chss->CanAccessArea($area, 'puede_editar')) {
-			$puedeEditarQuienesSomos = true;
-		}
-	}
 	 include '../../includes/connect.php';
 	include '../../../config/config_admin.php';										 
 	$connect = $conn;
