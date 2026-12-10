@@ -5,7 +5,9 @@ header('Content-Type: application/json; charset=utf-8');
 include '../../includes/connect.php';
 $connect = $conn;
 
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    require_once dirname(__DIR__, 2) . '/includes/session_config.php';
+}
 
 function responder($status, $mensaje, $extra = []) {
     echo json_encode(

@@ -1,7 +1,8 @@
 <?php
 // Iniciar la sesión antes de enviar cualquier encabezado o incluir otros archivos.
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
+// Iniciar sesión con la configuración centralizada.
+if (session_status() === PHP_SESSION_NONE) {
+    require_once dirname(__DIR__, 3) . '/includes/session_config.php';
 }
 
 header('Content-Type: application/json; charset=utf-8');
@@ -23,7 +24,16 @@ function responder($status, $mensaje, $extra = []) {
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     responder("error", "Método no permitido.");
 }
+// Validar token CSRF
+$token = (string)($_POST['csrf_foto'] ?? '');
 
+if (
+    empty($_SESSION['csrf_foto']) ||
+    !hash_equals($_SESSION['csrf_foto'], $token)
+) {
+    http_response_code(403);
+    responder("error", "La solicitud no es válida o el formulario expiró. Recarga la página.");
+}
 if (
     !isset($_FILES['foto']) ||
     !isset($_POST['id_usuario'])

@@ -5,7 +5,7 @@
  * Requiere que $connect sea una conexión MySQLi activa.
  */
 if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+    require_once dirname(__DIR__, 2) . '/includes/session_config.php';
 }
 if (empty($_SESSION['csrf_agenda'])) {
     $_SESSION['csrf_agenda'] = bin2hex(random_bytes(32));
@@ -185,7 +185,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
             if ($imagenNueva !== null) agenda_borrar_imagen_local($actual['imagen'], $agendaDirectorioFisico, $agendaDirectorioRelativo);
             $_SESSION['mensaje_agenda'] = ['tipo'=>'success','texto'=>'Evento actualizado correctamente.'];
         }
-        header('Location: secciones.php#agendaAdmin');
+       //header('Location: secciones.php?seccion=agenda#agendaAdmin');
+	   header('Location: secciones.php?seccion=comunicacion#agendaAdmin');
         exit;
     } catch (Throwable $e) {
         if ($imagenNueva !== null) agenda_borrar_imagen_local($imagenNueva, $agendaDirectorioFisico, $agendaDirectorioRelativo);
@@ -206,7 +207,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['desactivar_evento']))
         if (!$stmt->execute()) throw new Exception('No se pudo desactivar el evento.');
         $stmt->close();
         $_SESSION['mensaje_agenda'] = ['tipo'=>'success','texto'=>'Evento desactivado. El registro se conservó en la base de datos.'];
-        header('Location: secciones.php#agendaAdmin'); exit;
+      // header('Location: secciones.php?seccion=agenda#agendaAdmin'); exit;
+       header('Location: secciones.php?seccion=comunicacion#agendaAdmin'); exit;
     } catch (Throwable $e) { $agendaMensaje = $e->getMessage(); }
 }
 

@@ -1,8 +1,10 @@
 <?php
 // Iniciar sesión antes de enviar cualquier contenido HTML
-if (session_status() === PHP_SESSION_NONE) {
+/*if (session_status() === PHP_SESSION_NONE) {
     session_start();
-}
+}*/
+// Cargar configuración centralizada e iniciar sesión segura.
+require_once __DIR__ . '/session_config.php';
 
 require_once 'connect.php';
 require_once 'functions.php';

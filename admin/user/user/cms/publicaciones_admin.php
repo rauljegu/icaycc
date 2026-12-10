@@ -34,7 +34,7 @@ $thumbSeleccionada = (int)($pubActual['pub_thumbnail'] ?? 0);
 
     <h3 class="h6 mb-3"><?= $pubActual ? 'Editar publicación #' . (int)$pubActual['ID'] : 'Nueva publicación' ?></h3>
     <form method="post" enctype="multipart/form-data" class="border rounded p-3 mb-4">
-      <input type="hidden" name="csrf_publicaciones" value="<?= pub_h($_SESSION['csrf_publicaciones']) ?>">
+      <input type="hidden" name="csrf_publicaciones" value="<?= pub_h($_SESSION['csrf_publicaciones'] ?? '') ?>">
       <input type="hidden" name="accion_publicacion" value="<?= $pubActual ? 'guardar' : 'nuevo' ?>">
       <input type="hidden" name="post_id" value="<?= (int)($pubActual['ID'] ?? 0) ?>">
 
@@ -110,7 +110,7 @@ $thumbSeleccionada = (int)($pubActual['pub_thumbnail'] ?? 0);
     <hr>
     <h3 class="h6">Agregar categorías o etiquetas</h3>
     <form method="post" class="row g-2 align-items-end border rounded p-3 mb-4">
-      <input type="hidden" name="csrf_publicaciones" value="<?= pub_h($_SESSION['csrf_publicaciones']) ?>">
+      <input type="hidden" name="csrf_publicaciones" value="<?= pub_h($_SESSION['csrf_publicaciones'] ?? '') ?>">
       <input type="hidden" name="accion_publicacion" value="termino">
       <div class="col-12 col-md-3">
         <label class="form-label">Tipo</label>
@@ -161,7 +161,7 @@ $thumbSeleccionada = (int)($pubActual['pub_thumbnail'] ?? 0);
               <?php if (!empty($p['creada_cms'])): ?>
                 <form method="post" class="d-inline"
                       onsubmit="return confirm('¿Eliminar definitivamente esta publicación? Los archivos de imagen se conservarán.');">
-                  <input type="hidden" name="csrf_publicaciones" value="<?= pub_h($_SESSION['csrf_publicaciones']) ?>">
+                  <input type="hidden" name="csrf_publicaciones" value="<?= pub_h($_SESSION['csrf_publicaciones'] ?? '') ?>">
                   <input type="hidden" name="accion_publicacion" value="eliminar">
                   <input type="hidden" name="post_id" value="<?= (int)$p['ID'] ?>">
                   <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>

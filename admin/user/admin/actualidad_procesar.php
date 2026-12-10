@@ -230,7 +230,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guardar_actualidad'])
             'texto' => 'Publicación ' . $operacion . ' correctamente.'
         ];
 
-        header('Location: secciones.php#actualidad-admin');
+       header('Location: secciones.php?seccion=comunicacion#actualidad-admin');
         exit;
 
     } catch (Throwable $e) {

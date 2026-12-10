@@ -1,8 +1,14 @@
 <?php 
     // La configuración y la validación de sesión deben ejecutarse antes de cualquier HTML.
-    $name = basename($_SERVER['PHP_SELF']);
-    require_once '../settings.php';
-    require_once '../../../includes/connect.php';
+$name = basename($_SERVER['PHP_SELF']);
+require_once '../settings.php';
+
+// Generar token CSRF para la carga de fotografías
+if (empty($_SESSION['csrf_foto'])) {
+    $_SESSION['csrf_foto'] = bin2hex(random_bytes(32));
+}
+
+require_once '../../../includes/connect.php';
 //include 'settings.php'; 
 	$name =basename($_SERVER["PHP_SELF"]);	
 	if(isset($_GET["id"])){
@@ -70,6 +76,7 @@
 						<form id="formFoto" action="ep_subir_foto.php" method="POST" enctype="multipart/form-data" novalidate>
 							<input type="file" name="foto" id="inputFoto" accept="image/*" class="form-control mt-2" onchange="cambiarFoto()">
 							<input type="hidden" name="id_usuario" value="<?php echo $id; ?>">
+							<input type="hidden" name="csrf_foto" value="<?= htmlspecialchars($_SESSION['csrf_foto'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 							<!--<input type="hidden" name="mail" value="<?php //echo $row['correo']; ?>">-->
 							<button type="submit" class="btn btn-primary mt-2">Subir Foto</button>
 						</form>

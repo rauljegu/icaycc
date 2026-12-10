@@ -8,7 +8,7 @@
 $raizProyecto = dirname(__DIR__, 4);
 require_once $raizProyecto . '/includes/storage.php';
 if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+    require_once dirname(__DIR__, 3) . '/includes/session_config.php';
 }
 
 if (!isset($connect) || !($connect instanceof mysqli)) {

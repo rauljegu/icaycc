@@ -1,6 +1,6 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+    require_once dirname(__DIR__, 3) . '/includes/session_config.php';
 }
 
 if (!isset($connect) || !($connect instanceof mysqli)) {

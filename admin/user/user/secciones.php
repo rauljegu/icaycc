@@ -3,6 +3,33 @@
 	include 'settings.php'; 
 	$name =basename($_SERVER["PHP_SELF"]);	
 	$directorio = basename(__DIR__);
+	// ==========================================
+	// PERMISOS DEL APARTADO QUIÉNES SOMOS
+	// ==========================================
+
+	// Áreas autorizadas para administrar este apartado
+	$areasQuienesSomos = [
+		'DIRECCION',
+		'SECRETARIA_ACADEMICA',
+		'COMUNICACION'
+	];
+
+	// Comprobar si puede consultar el apartado
+	$puedeVerQuienesSomos = false;
+
+	// Comprobar si puede editar el apartado
+	$puedeEditarQuienesSomos = false;
+
+	foreach ($areasQuienesSomos as $area) {
+
+		if ($chss->CanAccessArea($area, 'puede_ver')) {
+			$puedeVerQuienesSomos = true;
+		}
+
+		if ($chss->CanAccessArea($area, 'puede_editar')) {
+			$puedeEditarQuienesSomos = true;
+		}
+	}
 	 include '../../includes/connect.php';
 	include '../../../config/config_admin.php';										 
 	$connect = $conn;
@@ -22,7 +49,7 @@
    ========================================== */
 
 if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+    require_once __DIR__ . '/../../includes/session_config.php';
 }
 	
 	// Obtener lista de personal
@@ -82,73 +109,99 @@ require_once __DIR__ . '/cms/publicaciones_procesar.php';
         <!-- Navegación lateral de las secciones públicas -->
         <aside class="cms-sidebar" aria-label="Navegación de secciones">
             <div class="cms-sidebar-title">Administración de contenidos</div>
-            <nav class="cms-nav" id="cmsSectionNav">
-                <button type="button" class="cms-nav-button active"
-                        data-section="inicio" aria-current="page">
-                    <i class="fa-solid fa-house"></i> Inicio
-                </button>
-                <button type="button" class="cms-nav-button"
-                        data-section="quienes-somos">
-                    <i class="fa-solid fa-users"></i> Quiénes somos
-                </button>
 
-                <button type="button" class="cms-nav-button"
-                        data-section="secretaria-academica">
-                    <i class="fa-solid fa-building-columns"></i> Secretaría Académica
-                </button>
-				<button type="button" class="cms-nav-button"
-                        data-section="secretaria-administrativa">
-                    <i class="fa-solid fa-building-columns"></i> Secretaría Administrativa
-                </button>
-				<button type="button" class="cms-nav-button"
-                        data-section="secretaria-tecnica">
-                    <i class="fa-solid fa-building-columns"></i> Secretaría Técnica
-                </button>
-                <button type="button" class="cms-nav-button"
-                        data-section="investigacion">
-                    <i class="fa-solid fa-flask"></i> Investigación
-                </button>
-                <button type="button" class="cms-nav-button"
-                        data-section="educacion">
-                    <i class="fa-solid fa-graduation-cap"></i> Educación
-                </button>
-                <button type="button" class="cms-nav-button"
-                        data-section="vinculacion">
-                    <i class="fa-solid fa-handshake"></i> Vinculación
-                </button>
-                <!--<button type="button" class="cms-nav-button"
-                        data-section="comunicacion">
-                    <i class="fa-solid fa-bullhorn"></i> Comunicación
-                </button>-->
-				<div class="cms-nav-group">
-    <button type="button" class="cms-nav-button"
-            data-section="comunicacion">
-        <i class="fa-solid fa-bullhorn"></i> Comunicación
-    </button>
 
-    <div class="cms-nav-submenu">
-        <a href="#actualidad-admin" class="cms-quick-link"
-           data-target="actualidad-admin">
-            <i class="fa-regular fa-images"></i>
-            Actualidad
-        </a>
+			<nav class="cms-nav" id="cmsSectionNav">
 
-        <a href="#agendaAdmin" class="cms-quick-link"
-           data-target="agendaAdmin">
-            <i class="fa-regular fa-calendar-days"></i>
-            Agenda
-        </a>
+				<button type="button" class="cms-nav-button active"
+						data-section="inicio" aria-current="page">
+					<i class="fa-solid fa-house"></i> Inicio
+				</button>
 
-        <a href="#publicacionesAdmin" class="cms-quick-link"
-           data-target="publicacionesAdmin"
-           data-focus="pubNuevoTitulo">
-            <i class="fa-solid fa-file-circle-plus"></i>
-            Nueva publicación
-        </a>
-    </div>
-</div>
-            </nav>
-        </aside>
+				<?php if ($chss->CanAccessSection('quienes-somos')): ?>
+					<button type="button" class="cms-nav-button"
+							data-section="quienes-somos">
+						<i class="fa-solid fa-users"></i> Quiénes somos
+					</button>
+				<?php endif; ?>
+
+				<?php if ($chss->CanAccessSection('secretaria-academica')): ?>
+					<button type="button" class="cms-nav-button"
+							data-section="secretaria-academica">
+						<i class="fa-solid fa-building-columns"></i> Secretaría Académica
+					</button>
+				<?php endif; ?>
+
+				<?php if ($chss->CanAccessSection('secretaria-administrativa')): ?>
+					<button type="button" class="cms-nav-button"
+							data-section="secretaria-administrativa">
+						<i class="fa-solid fa-building-columns"></i> Secretaría Administrativa
+					</button>
+				<?php endif; ?>
+
+				<?php if ($chss->CanAccessSection('secretaria-tecnica')): ?>
+					<button type="button" class="cms-nav-button"
+							data-section="secretaria-tecnica">
+						<i class="fa-solid fa-building-columns"></i> Secretaría Técnica
+					</button>
+				<?php endif; ?>
+
+				<?php if ($chss->CanAccessSection('investigacion')): ?>
+					<button type="button" class="cms-nav-button"
+							data-section="investigacion">
+						<i class="fa-solid fa-flask"></i> Investigación
+					</button>
+				<?php endif; ?>
+
+				<?php if ($chss->CanAccessSection('educacion')): ?>
+					<button type="button" class="cms-nav-button"
+							data-section="educacion">
+						<i class="fa-solid fa-graduation-cap"></i> Educación
+					</button>
+				<?php endif; ?>
+
+				<?php if ($chss->CanAccessSection('vinculacion')): ?>
+					<button type="button" class="cms-nav-button"
+							data-section="vinculacion">
+						<i class="fa-solid fa-handshake"></i> Vinculación
+					</button>
+				<?php endif; ?>
+
+				<?php if ($chss->CanAccessSection('comunicacion')): ?>
+					<div class="cms-nav-group">
+
+						<button type="button" class="cms-nav-button"
+								data-section="comunicacion">
+							<i class="fa-solid fa-bullhorn"></i> Comunicación
+						</button>
+
+						<div class="cms-nav-submenu">
+
+							<a href="#actualidad-admin" class="cms-quick-link"
+							   data-target="actualidad-admin">
+								<i class="fa-regular fa-images"></i>
+								Actualidad
+							</a>
+
+							<a href="#agendaAdmin" class="cms-quick-link"
+							   data-target="agendaAdmin">
+								<i class="fa-regular fa-calendar-days"></i>
+								Agenda
+							</a>
+
+							<a href="#publicacionesAdmin" class="cms-quick-link"
+							   data-target="publicacionesAdmin"
+							   data-focus="pubNuevoTitulo">
+								<i class="fa-solid fa-file-circle-plus"></i>
+								Nueva publicación
+							</a>
+
+						</div>
+					</div>
+				<?php endif; ?>
+
+			</nav>
+       </aside>
 
         <!-- Área principal de trabajo -->
         <main class="cms-main">
@@ -281,7 +334,41 @@ require_once __DIR__ . '/cms/publicaciones_procesar.php';
 <script>
 
 document.addEventListener('DOMContentLoaded', function () {
+<?php
+if (isset($_GET['response'])):
 
+    $respuesta = json_decode($_GET['response'], true);
+
+    if (is_array($respuesta) && isset($respuesta['message'])):
+?>
+    const Toast = Swal.mixin({
+        toast: true,
+        position: 'center',
+        showConfirmButton: false,
+        timer: 3000,
+        timerProgressBar: true,
+        didOpen: (toast) => {
+            toast.onmouseenter = Swal.stopTimer;
+            toast.onmouseleave = Swal.resumeTimer;
+        }
+    });
+
+    Toast.fire({
+        icon: <?= json_encode(
+            ($respuesta['status'] ?? '') === 'success'
+                ? 'success'
+                : 'warning'
+        ) ?>,
+        title: <?= json_encode(
+            $respuesta['message'],
+            JSON_UNESCAPED_UNICODE
+        ) ?>
+    });
+
+<?php
+    endif;
+endif;
+?>
     const botones = document.querySelectorAll(
         '#cmsSectionNav [data-section]'
     );

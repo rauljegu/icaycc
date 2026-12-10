@@ -52,7 +52,7 @@ $mensajesDireccion = [
     'plan_ok' => ['success', 'El plan de trabajo se actualizó correctamente.'],
     'manual_ok' => ['success', 'El manual se actualizó correctamente.'],
     'reglamento_ok' => ['success', 'El reglamento se actualizó correctamente.'],
-
+	'error_csrf' => ['danger', 'La solicitud no es válida o el formulario expiró. Recarga la página e inténtalo nuevamente.'],
     'error_imagen' => ['danger', 'No se pudo validar la imagen. Verifica que sea JPG, PNG o WEBP y que no supere 5 MB.'],
     'error_plan' => ['danger', 'El plan debe ser un archivo PDF de máximo 20 MB.'],
     'error_manual' => ['danger', 'El manual debe ser un archivo PDF de máximo 20 MB.'],
@@ -169,11 +169,13 @@ if ($direccion) {
             </div>
 
             <div class="col-md-8">
+			<?php if (isset($puedeEditarQuienesSomos) && $puedeEditarQuienesSomos): ?>
                 <form
                     action="<?= hDireccion($_SERVER['PHP_SELF']) ?>?seccion=quienes-somos"
                     method="POST"
                     enctype="multipart/form-data"
                 >
+				<input type="hidden" name="csrf_direccion" value="<?= htmlspecialchars($_SESSION['csrf_direccion'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="accion_direccion" value="imagen">
 
                     <label for="imagen_direccion" class="form-label">
@@ -199,6 +201,7 @@ if ($direccion) {
                         Actualizar imagen
                     </button>
                 </form>
+				<?php endif; ?>
             </div>
 
         </div>
@@ -231,12 +234,13 @@ if ($direccion) {
                 <i class="fa-solid fa-arrow-up-right-from-square ms-1"></i>
             </a>
         </p>
-
+		<?php if (isset($puedeEditarQuienesSomos) && $puedeEditarQuienesSomos): ?>
         <form
             action="<?= hDireccion($_SERVER['PHP_SELF']) ?>?seccion=quienes-somos"
             method="POST"
             enctype="multipart/form-data"
         >
+		<input type="hidden" name="csrf_direccion" value="<?= htmlspecialchars($_SESSION['csrf_direccion'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
             <input type="hidden" name="accion_direccion" value="plan">
 
             <label for="plan_pdf" class="form-label">
@@ -262,7 +266,7 @@ if ($direccion) {
                 Actualizar plan
             </button>
         </form>
-
+	<?php endif; ?>
     </div>
 </div>
 
@@ -296,12 +300,13 @@ if ($direccion) {
                             Consultar manual actual
                         </a>
                     </p>
-
+					<?php if (isset($puedeEditarQuienesSomos) && $puedeEditarQuienesSomos): ?>
                     <form
                         action="<?= hDireccion($_SERVER['PHP_SELF']) ?>?seccion=quienes-somos"
                         method="POST"
                         enctype="multipart/form-data"
                     >
+					<input type="hidden" name="csrf_direccion" value="<?= htmlspecialchars($_SESSION['csrf_direccion'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
                         <input type="hidden" name="accion_direccion" value="manual">
 
                         <label for="manual_pdf" class="form-label">
@@ -321,7 +326,7 @@ if ($direccion) {
                             Actualizar manual
                         </button>
                     </form>
-
+					<?php endif; ?>
                 </div>
             </div>
 
@@ -344,12 +349,13 @@ if ($direccion) {
                             Consultar reglamento actual
                         </a>
                     </p>
-
+					<?php if (isset($puedeEditarQuienesSomos) && $puedeEditarQuienesSomos): ?>
                     <form
                         action="<?= hDireccion($_SERVER['PHP_SELF']) ?>?seccion=quienes-somos"
                         method="POST"
                         enctype="multipart/form-data"
                     >
+					<input type="hidden" name="csrf_direccion" value="<?= htmlspecialchars($_SESSION['csrf_direccion'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
                         <input type="hidden" name="accion_direccion" value="reglamento">
 
                         <label for="reglamento_pdf" class="form-label">
@@ -369,7 +375,7 @@ if ($direccion) {
                             Actualizar reglamento
                         </button>
                     </form>
-
+					<?php endif; ?>
                 </div>
             </div>
 

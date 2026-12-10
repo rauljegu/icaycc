@@ -8,6 +8,12 @@
 
 $mensajeQuienes = '';
 $errorQuienes = '';
+// Generar token CSRF para Quiénes somos
+if (empty($_SESSION['csrf_quienes_somos'])) {
+    $_SESSION['csrf_quienes_somos'] = bin2hex(random_bytes(32));
+}
+$puedeEditar = isset($puedeEditarQuienesSomos)
+    && $puedeEditarQuienesSomos;
 
 $clavesPermitidas = [
     'historia',
@@ -24,7 +30,22 @@ if (
     $_SERVER['REQUEST_METHOD'] === 'POST' &&
     isset($_POST['guardar_quienes_somos'])
 ) {
-    $clave = $_POST['clave'] ?? '';
+
+    if (!$puedeEditar) {
+        http_response_code(403);
+        exit('No tienes permiso para modificar estos contenidos.');
+    }
+	$token = (string)($_POST['csrf_quienes_somos'] ?? '');
+
+	if (
+		empty($_SESSION['csrf_quienes_somos']) ||
+		!hash_equals($_SESSION['csrf_quienes_somos'], $token)
+	) {
+		http_response_code(403);
+		$errorQuienes = 'La solicitud no es válida o el formulario expiró. Recarga la página.';
+		} else {
+
+        $clave = $_POST['clave'] ?? '';
 
     if (!in_array($clave, $clavesPermitidas, true)) {
         $errorQuienes = 'El contenido seleccionado no es válido.';
@@ -103,20 +124,18 @@ if (
                     } elseif (getimagesize($archivo['tmp_name']) === false) {
                         $errorQuienes = 'El archivo seleccionado no es una imagen válida.';
 
-                    } elseif (!is_dir($directorioImagenes) ||
-                              !is_writable($directorioImagenes)) {
+                    } elseif (
+                        !is_dir($directorioImagenes) ||
+                        !is_writable($directorioImagenes)
+                    ) {
                         $errorQuienes = 'El directorio de imágenes no existe o no tiene permisos de escritura.';
 
                     } else {
 
-                        // Generar un nombre único para evitar sobrescrituras
+                        // Generar nombre de archivo
                         $extension = $formatosPermitidos[$mime];
 
-                       /* $nombreArchivo = $clave . '_'
-                            . date('Ymd_His') . '_'
-                            . bin2hex(random_bytes(6))
-                            . '.' . $extension;*/
-						$nombreArchivo = $clave . '.' . $extension;
+                        $nombreArchivo = $clave . '.' . $extension;
 
                         $destino = $directorioImagenes . $nombreArchivo;
 
@@ -190,9 +209,8 @@ if (
             }
         }
     }
-}
-
-
+    } // Cierra el else de validación CSRF
+} // Cierra el if del POST
 
 // ==========================================
 // CONSULTAR CONTENIDOS
@@ -230,26 +248,33 @@ function hQuienes($valor): string
 
         <div class="d-flex flex-wrap justify-content-between
                     align-items-center mb-4">
+
             <div>
                 <h2 class="h5 mb-1">Contenidos institucionales</h2>
                 <p class="text-secondary mb-0">
-                    Edita la información que aparece en la página pública.
+                    Consulta la información que aparece en la página pública.
                 </p>
             </div>
+
         </div>
 
         <?php if ($mensajeQuienes !== ''): ?>
+
             <div class="alert alert-success alert-dismissible fade show">
                 <?= hQuienes($mensajeQuienes) ?>
+
                 <button type="button" class="btn-close"
                         data-bs-dismiss="alert"></button>
             </div>
+
         <?php endif; ?>
 
         <?php if ($errorQuienes !== ''): ?>
+
             <div class="alert alert-danger">
                 <?= hQuienes($errorQuienes) ?>
             </div>
+
         <?php endif; ?>
 
         <?php
@@ -282,6 +307,7 @@ function hQuienes($valor): string
                             <?= hQuienes($etiqueta) ?>
 
                         </button>
+
                     </h3>
 
                     <div id="contenido-<?= hQuienes($clave) ?>"
@@ -300,19 +326,24 @@ function hQuienes($valor): string
 
                             <?php else: ?>
 
-                               <form method="POST"
-								  enctype="multipart/form-data"
-								  action="<?= hQuienes($_SERVER['PHP_SELF']) ?>?seccion=quienes-somos">
+                                <form method="POST"
+                                      enctype="multipart/form-data"
+                                      action="<?= hQuienes($_SERVER['PHP_SELF']) ?>?seccion=quienes-somos">
 
                                     <input type="hidden"
                                            name="guardar_quienes_somos"
                                            value="1">
-
+									<input type="hidden"
+										   name="csrf_quienes_somos"
+										   value="<?= hQuienes($_SESSION['csrf_quienes_somos'] ?? '') ?>">
                                     <input type="hidden"
                                            name="clave"
                                            value="<?= hQuienes($clave) ?>">
 
+                                    <!-- TÍTULO -->
+
                                     <div class="mb-3">
+
                                         <label class="form-label">
                                             Título
                                         </label>
@@ -322,93 +353,127 @@ function hQuienes($valor): string
                                                class="form-control"
                                                maxlength="150"
                                                required
-                                               value="<?= hQuienes($item['titulo']) ?>">
+                                               value="<?= hQuienes($item['titulo']) ?>"
+                                               <?= !$puedeEditar ? 'readonly' : '' ?>>
+
                                     </div>
 
+                                    <!-- CONTENIDO -->
+
                                     <div class="mb-3">
+
                                         <label class="form-label">
                                             Contenido
                                         </label>
 
                                         <textarea name="contenido"
                                                   class="form-control"
-                                                  rows="7"><?= hQuienes($item['contenido']) ?></textarea>
+                                                  rows="7"
+                                                  <?= !$puedeEditar ? 'readonly' : '' ?>><?= hQuienes($item['contenido']) ?></textarea>
+
                                     </div>
 
-									<?php if (in_array($clave, ['mision', 'vision'], true)): ?>
+                                    <!-- IMÁGENES DE MISIÓN Y VISIÓN -->
 
-										<div class="mb-3">
+                                    <?php if (in_array($clave, ['mision', 'vision'], true)): ?>
 
-											<label class="form-label">
-												Imagen actual
-											</label>
+                                        <div class="mb-3">
 
-											<?php if (!empty($item['imagen'])): ?>
+                                            <label class="form-label">
+                                                Imagen actual
+                                            </label>
 
-												<div class="mb-3">
-													<img
-														id="preview-imagen-<?= hQuienes($clave) ?>"
-														src="/quienes/<?= hQuienes(ltrim($item['imagen'], '/')) ?>"
-														alt="<?= hQuienes($item['texto_alternativo']) ?>"
-														class="img-thumbnail"
-														style="max-width: 280px; max-height: 180px;">
-												</div>
+                                            <?php if (!empty($item['imagen'])): ?>
 
-											<?php endif; ?>
+                                                <div class="mb-3">
 
-											<label class="form-label">
-												Seleccionar nueva imagen
-											</label>
+                                                    <img
+                                                        id="preview-imagen-<?= hQuienes($clave) ?>"
+                                                        src="/quienes/<?= hQuienes(ltrim($item['imagen'], '/')) ?>"
+                                                        alt="<?= hQuienes($item['texto_alternativo']) ?>"
+                                                        class="img-thumbnail"
+                                                        style="max-width: 280px; max-height: 180px;">
 
-											<input
-												type="file"
-												name="imagen_archivo"
-												id="archivo-imagen-<?= hQuienes($clave) ?>"
-												class="form-control"
-												accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+                                                </div>
 
-											<div class="form-text">
-												Formatos permitidos: JPG, PNG y WebP. Tamaño máximo: 5 MB.
-												Si no seleccionas una imagen, se conservará la actual.
-											</div>
+                                            <?php endif; ?>
 
-										</div>
+                                        </div>
 
-										<div class="mb-3">
+                                        <?php if ($puedeEditar): ?>
 
-											<label class="form-label">
-												Texto alternativo de la imagen
-											</label>
+                                            <div class="mb-3">
 
-											<input
-												type="text"
-												name="texto_alternativo"
-												class="form-control"
-												maxlength="255"
-												value="<?= hQuienes($item['texto_alternativo']) ?>">
+                                                <label class="form-label">
+                                                    Seleccionar nueva imagen
+                                                </label>
 
-										</div>
+                                                <input
+                                                    type="file"
+                                                    name="imagen_archivo"
+                                                    id="archivo-imagen-<?= hQuienes($clave) ?>"
+                                                    class="form-control"
+                                                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
 
-									<?php else: ?>
+                                                <div class="form-text">
+                                                    Formatos permitidos: JPG, PNG y WebP. Tamaño máximo: 5 MB.
+                                                    Si no seleccionas una imagen, se conservará la actual.
+                                                </div>
 
-										<input type="hidden"
-											   name="imagen"
-											   value="<?= hQuienes($item['imagen']) ?>">
+                                            </div>
 
-										<input type="hidden"
-											   name="texto_alternativo"
-											   value="<?= hQuienes($item['texto_alternativo']) ?>">
+                                            <div class="mb-3">
 
-									<?php endif; ?>
+                                                <label class="form-label">
+                                                    Texto alternativo de la imagen
+                                                </label>
 
+                                                <input
+                                                    type="text"
+                                                    name="texto_alternativo"
+                                                    class="form-control"
+                                                    maxlength="255"
+                                                    value="<?= hQuienes($item['texto_alternativo']) ?>">
 
-                                    <div class="text-end">
-                                        <button type="submit"
-                                                class="btn btn-primary">
-                                            <i class="fa-solid fa-floppy-disk me-1"></i>
-                                            Guardar <?= hQuienes($etiqueta) ?>
-                                        </button>
-                                    </div>
+                                            </div>
+
+                                        <?php else: ?>
+
+                                            <input type="hidden"
+                                                   name="texto_alternativo"
+                                                   value="<?= hQuienes($item['texto_alternativo']) ?>">
+
+                                        <?php endif; ?>
+
+                                    <?php else: ?>
+
+                                        <input type="hidden"
+                                               name="imagen"
+                                               value="<?= hQuienes($item['imagen']) ?>">
+
+                                        <input type="hidden"
+                                               name="texto_alternativo"
+                                               value="<?= hQuienes($item['texto_alternativo']) ?>">
+
+                                    <?php endif; ?>
+
+                                    <!-- BOTÓN GUARDAR -->
+
+                                    <?php if ($puedeEditar): ?>
+
+                                        <div class="text-end">
+
+                                            <button type="submit"
+                                                    class="btn btn-primary">
+
+                                                <i class="fa-solid fa-floppy-disk me-1"></i>
+                                                Guardar <?= hQuienes($etiqueta) ?>
+
+                                            </button>
+
+                                        </div>
+
+                                    <?php endif; ?>
 
                                 </form>
 
@@ -423,6 +488,7 @@ function hQuienes($valor): string
         </div>
     </div>
 </div>
+
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
@@ -445,8 +511,11 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!archivo) return;
 
             if (preview) {
+
                 preview.src = URL.createObjectURL(archivo);
+
             } else {
+
                 const nuevaImagen = document.createElement('img');
 
                 nuevaImagen.id = 'preview-imagen-' + clave;

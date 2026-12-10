@@ -12,10 +12,10 @@
    ADMINISTRACIÓN DE ACTUALIDAD
    ========================================== */
 
-if (session_status() === PHP_SESSION_NONE) {
+/*if (session_status() === PHP_SESSION_NONE) {
     session_start();
-}
-
+}*/
+require_once __DIR__ . '/../../includes/session_config.php';
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -95,6 +95,47 @@ if (session_status() === PHP_SESSION_NONE) {
 <script>
 
 document.addEventListener('DOMContentLoaded', function () {
+
+    // ==========================================
+    // NOTIFICACIONES DEL INICIO DE SESIÓN
+    // ==========================================
+
+    <?php
+    if (isset($_GET['response'])):
+
+        $respuesta = json_decode($_GET['response'], true);
+
+        if (is_array($respuesta) && isset($respuesta['message'])):
+    ?>
+
+        const Toast = Swal.mixin({
+            toast: true,
+            position: 'center',
+            showConfirmButton: false,
+            timer: 3000,
+            timerProgressBar: true,
+            didOpen: (toast) => {
+                toast.onmouseenter = Swal.stopTimer;
+                toast.onmouseleave = Swal.resumeTimer;
+            }
+        });
+
+        Toast.fire({
+            icon: <?= json_encode(
+                ($respuesta['status'] ?? '') === 'success'
+                    ? 'success'
+                    : 'warning'
+            ) ?>,
+            title: <?= json_encode(
+                $respuesta['message'],
+                JSON_UNESCAPED_UNICODE
+            ) ?>
+        });
+
+    <?php
+        endif;
+    endif;
+    ?>
 
     const botones = document.querySelectorAll(
         '#cmsSectionNav [data-section]'

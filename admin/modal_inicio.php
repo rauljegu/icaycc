@@ -10,6 +10,7 @@
             </div>
             <div class="modal-body">
                 <form id="loginForm" class="form-signin" action="includes/login.php" method="POST" autocomplete="off">
+				<input type="hidden"   name="csrf_token"  value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
                     <div class="card border-info">
                         <div class="card-body">
                             <div class="input-group mb-3">

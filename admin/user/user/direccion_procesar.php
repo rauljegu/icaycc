@@ -7,7 +7,7 @@
 */
 
 if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+    require_once dirname(__DIR__, 2) . '/includes/session_config.php';
 }
 
 if (!isset($connect) || !($connect instanceof mysqli)) {
@@ -23,7 +23,10 @@ $rutaImagenes = $rutaQuienes . '/img';
 $rutaSources = $rutaQuienes . '/sources';
 
 $urlRetorno = basename($_SERVER['PHP_SELF']) . '?seccion=quienes-somos';
-
+// Generar token CSRF para los formularios de Dirección
+if (empty($_SESSION['csrf_direccion'])) {
+    $_SESSION['csrf_direccion'] = bin2hex(random_bytes(32));
+}
 function direccionRedirigir(string $estado): void
 {
     global $urlRetorno;
@@ -97,6 +100,26 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     return;
 }
 
+// Validar token CSRF
+$token = (string)($_POST['csrf_direccion'] ?? '');
+
+if (!hash_equals($_SESSION['csrf_direccion'], $token)) {
+    direccionRedirigir('error_csrf');
+}
+
+$token = (string)($_POST['csrf_direccion'] ?? '');
+
+if (
+    !hash_equals($_SESSION['csrf_direccion'], $token)
+) {
+    http_response_code(403);
+    exit('La solicitud no es válida. Recarga la página e inténtalo nuevamente.');
+}
+// Verificar permiso de edición del grupo Quiénes somos
+if (!isset($puedeEditarQuienesSomos) || !$puedeEditarQuienesSomos) {
+    http_response_code(403);
+    exit('No tienes permiso para modificar estos contenidos.');
+}
 $accion = $_POST['accion_direccion'] ?? '';
 
 try {

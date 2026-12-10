@@ -4,7 +4,7 @@
    ========================================== */
 
 if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+   require_once dirname(__DIR__, 3) . '/includes/session_config.php';
 }
 
 if (!isset($_SESSION['csrf_academica_info'])) {

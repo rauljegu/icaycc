@@ -1,4 +1,6 @@
 <?php
+// Iniciar sesión con configuración segura antes de generar HTML.
+require_once __DIR__ . '/includes/session_config.php';
 
 require_once __DIR__ . '/../config/config.php';
 

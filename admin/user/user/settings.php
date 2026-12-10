@@ -9,9 +9,10 @@ if (defined('ADMIN_SETTINGS_LOADED')) {
 }
 define('ADMIN_SETTINGS_LOADED', true);
 
-if (session_status() !== PHP_SESSION_ACTIVE) {
+/*if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
-}
+}*/
+require_once __DIR__ . '/../../includes/session_config.php';
 
 require_once __DIR__ . '/../../includes/functions.php';
 require_once __DIR__ . '/../../includes/connect.php';
@@ -19,14 +20,17 @@ require_once __DIR__ . '/../../includes/connect.php';
 $ufunc = new UserFunctions();
 $ufunc1 = new UserFunctionsid();
 $chss = new Login();
-$chss->SessionCheck();
+if (!$chss->SessionCheck()) {
+    header('Location: /admin/includes/logout.php');
+    exit;
+}
 
 // Verificar que exista una sesión válida y que el usuario tenga el rol permitido.
 if (
     !isset($_SESSION['login'], $_SESSION['role']) ||
     (string)$_SESSION['role'] !== '0'
 ) {
-    header('Location: ../../includes/logout.php');
+    header('Location: /admin/includes/logout.php');
     exit;
 }
 

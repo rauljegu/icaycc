@@ -5,8 +5,8 @@
  * Requiere: $connect como conexión MySQLi.
  */
 
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    require_once dirname(__DIR__, 2) . '/includes/session_config.php';
 }
 
 if (!isset($connect) || !($connect instanceof mysqli)) {
@@ -230,7 +230,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guardar_actualidad'])
             'texto' => 'Publicación ' . $operacion . ' correctamente.'
         ];
 
-        header('Location: secciones.php#actualidad-admin');
+		header('Location: secciones.php?seccion=comunicacion#actualidad-admin');
         exit;
 
     } catch (Throwable $e) {

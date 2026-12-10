@@ -17,7 +17,7 @@
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav me-auto nav-pills">
                     <li class="nav-item ">
-                        <a class="nav-link<?php echo isset($active0) ? $active0 : ''; ?>" href="<?=$lev;?>index.php">Inicio</a>
+                        <a class="nav-link<?php echo isset($active0) ? $active0 : ''; ?>" href="<?=$lev;?>index.php?seccion=usuarios">Inicio</a>
                     </li>
                     <li class="nav-item ">
                         <a class="nav-link <?php echo isset($active1) ? $active1 : ''; ?>" href="<?=$lev;?>secciones.php">Secciones</a>
@@ -37,7 +37,7 @@
                         <a class="nav-link" href="#">Bienvenid@ <?php $ufunc->UserName(); ?></a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="<?=$lev;?>../../includes/logout.php">Cerrar Sesión</a>
+                        <a class="nav-link" href="/admin/includes/logout.php">Cerrar Sesión</a>
                     </li>
                 </ul>
             </div>

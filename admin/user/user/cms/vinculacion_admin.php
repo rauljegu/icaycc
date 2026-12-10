@@ -5,7 +5,7 @@
    ========================================== */
 
 if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+    require_once dirname(__DIR__, 3) . '/includes/session_config.php';
 }
 
 if (empty($_SESSION['vinculacion_csrf'])) {
@@ -42,7 +42,14 @@ $resultadoVinculacion = $connect->query($sqlVinculacion);
 $datosVinculacion = $resultadoVinculacion
     ? $resultadoVinculacion->fetch_assoc()
     : null;
-
+if(isset($datosVinculacion["grado_academico"])){
+	switch($datosVinculacion["grado_academico"]){
+		case 'Doctorado'; $datosVinculacion["grado_academico"] = "Dr(a)."; break;
+		case 'Maestria'; $datosVinculacion["grado_academico"] = "Mtra.(o)."; break;
+		case 'Licenciatura'; $datosVinculacion["grado_academico"] = "Lic."; break;
+		default: $datosVinculacion["grado_academico"] = "";
+	}
+}
 $mensajeVinculacion = $_GET['vinculacion_info'] ?? '';
 
 $mensajesVinculacion = [

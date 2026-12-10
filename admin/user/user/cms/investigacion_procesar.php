@@ -5,8 +5,8 @@
  * departamentos, grupos, laboratorios y unidades de apoyo.
  */
 
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    require_once dirname(__DIR__, 3) . '/includes/session_config.php';
 }
 
 // Este archivo solo procesa los formularios del módulo Investigación.

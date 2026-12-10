@@ -76,7 +76,7 @@
             <div class="form-text mb-3">Para reactivar un evento que fue desactivado, entra en <strong>Editar</strong>, activa este interruptor y guarda los cambios.</div>
           <?php endif; ?>
           <button class="btn btn-primary" type="submit" name="<?= $agendaEditar ? 'actualizar_evento':'guardar_evento' ?>"><i class="fa-solid fa-floppy-disk me-2"></i><?= $agendaEditar ? 'Guardar cambios':'Registrar evento' ?></button>
-          <?php if($agendaEditar): ?><a href="secciones.php#agendaAdmin" class="btn btn-outline-secondary">Cancelar edición</a><?php endif; ?>
+          <?php if($agendaEditar): ?><a href="secciones.php?seccion=comunicacion#agendaAdmin" class="btn btn-outline-secondary">Cancelar edición</a><?php endif; ?>
         </form>
       </div>
     </div>
@@ -102,7 +102,7 @@
             <td><small><strong>Inicio:</strong> <?= date('d/m/Y H:i',strtotime($ev['fecha_inicio'])) ?><br><strong>Fin:</strong> <?= date('d/m/Y H:i',strtotime($ev['fecha_fin'])) ?></small></td>
             <td><span class="badge bg-<?= $badge ?>"><?= $estado ?></span></td>
             <td>
-              <a class="btn btn-sm btn-info mb-1" href="secciones.php?editar_evento=<?= (int)$ev['id_evento'] ?>#agendaAdmin">Editar</a>
+			   <a class="btn btn-sm btn-info mb-1" href="secciones.php?seccion=comunicacion&editar_evento=<?= (int)$ev['id_evento'] ?>#agendaAdmin">Editar</a>
               <?php if((int)$ev['activo']===1): ?>
               <form method="POST" class="d-inline" onsubmit="return confirm('¿Desactivar este evento? El registro se conservará.');">
                 <input type="hidden" name="csrf_agenda" value="<?= agenda_h($_SESSION['csrf_agenda']) ?>">
@@ -119,7 +119,7 @@
     <?php if($agendaTotalPaginas>1): ?>
     <nav aria-label="Paginación de eventos"><ul class="pagination flex-wrap">
       <?php for($p=1;$p<=$agendaTotalPaginas;$p++): ?>
-      <li class="page-item <?= $p===$agendaPagina?'active':'' ?>"><a class="page-link" href="secciones.php?pagina_agenda=<?= $p ?>#agendaAdmin"><?= $p ?></a></li>
+     <li class="page-item <?= $p===$agendaPagina?'active':'' ?>"><a class="page-link" href="secciones.php?seccion=comunicacion&pagina_agenda=<?= $p ?>#agendaAdmin"><?= $p ?></a></li>
       <?php endfor; ?>
     </ul></nav>
     <?php endif; ?>

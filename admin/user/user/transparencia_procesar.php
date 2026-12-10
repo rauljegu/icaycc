@@ -16,7 +16,11 @@ if (!isset($connect) || !($connect instanceof mysqli)) {
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     return;
 }
-
+// Verificar permiso de edición del grupo Quiénes somos
+if (!isset($puedeEditarQuienesSomos) || !$puedeEditarQuienesSomos) {
+    http_response_code(403);
+    exit('No tienes permiso para modificar estos contenidos.');
+}
 // Identificar la acción solicitada
 $accion = $_POST['accion_transparencia'] ?? '';
 

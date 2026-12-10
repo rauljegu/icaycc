@@ -274,8 +274,8 @@
                                 </td>
                                 <td class="text-center">
                                     <a
-                                        href="secciones.php?editar_actualidad=<?= (int)$item['id_actualidad'] ?>&pagina=<?= (int)$actualidadPagina ?>#actualidad-admin"
-                                        class="btn btn-sm btn-primary"
+                                        href="secciones.php?seccion=comunicacion&editar_actualidad=<?= (int)$item['id_actualidad'] ?>&pagina=<?= (int)$actualidadPagina ?>#actualidad-admin"
+										class="btn btn-sm btn-primary"
                                         title="Editar publicación">
                                         <i class="fa-solid fa-pen-to-square"></i>
                                         Editar

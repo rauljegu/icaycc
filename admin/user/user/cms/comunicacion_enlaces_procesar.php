@@ -4,8 +4,8 @@
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
-if (empty($_SESSION['csrf_comunicacion_enlaces'])) {
-    $_SESSION['csrf_comunicacion_enlaces'] = bin2hex(random_bytes(32));
+if (session_status() === PHP_SESSION_NONE) {
+    require_once dirname(__DIR__, 3) . '/includes/session_config.php';
 }
 
 $comunicacionEnlacesMensaje = '';

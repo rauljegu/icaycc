@@ -93,13 +93,14 @@ $estadoTransparencia = $_GET['transparencia'] ?? '';
                     Texto introductorio
                 </label>
 
-                <textarea
-                    class="form-control"
-                    id="introduccion"
-                    name="introduccion"
-                    rows="7"
-                    required
-                ><?= hTransparencia($textoIntroduccion) ?></textarea>
+              <textarea
+					class="form-control"
+					id="introduccion"
+					name="introduccion"
+					rows="7"
+					required
+					<?= !isset($puedeEditarQuienesSomos) || !$puedeEditarQuienesSomos ? 'readonly' : '' ?>
+				><?= hTransparencia($textoIntroduccion) ?></textarea>
 
                 <div class="form-text">
                     Este texto se muestra al inicio de la página pública
@@ -108,10 +109,14 @@ $estadoTransparencia = $_GET['transparencia'] ?? '';
 
             </div>
 
-            <button type="submit" class="btn btn-primary">
-                <i class="fa-solid fa-floppy-disk me-1"></i>
-                Guardar cambios
-            </button>
+            <?php if (isset($puedeEditarQuienesSomos) && $puedeEditarQuienesSomos): ?>
+
+				<button type="submit" class="btn btn-primary">
+					<i class="fa-solid fa-floppy-disk me-1"></i>
+					Guardar cambios
+				</button>
+
+			<?php endif; ?>
 
         </form>
 
