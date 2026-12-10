@@ -7,8 +7,42 @@
 // Integración con el sistema centralizado de almacenamiento de ICAyCC.
 $raizProyecto = dirname(__DIR__, 4);
 require_once $raizProyecto . '/includes/storage.php';
+
 if (session_status() === PHP_SESSION_NONE) {
     require_once dirname(__DIR__, 3) . '/includes/session_config.php';
+}
+
+// Generar token CSRF si todavía no existe
+if (empty($_SESSION['csrf_comunicacion_descargables'])) {
+    $_SESSION['csrf_comunicacion_descargables'] = bin2hex(random_bytes(32));
+}
+
+// Identificar operaciones propias de Descargables
+$esPostDescargables = (
+    $_SERVER['REQUEST_METHOD'] === 'POST' &&
+    isset($_POST['accion_descargable'])
+);
+
+// Validar sesión y permisos para administrar Descargables
+if ($esPostDescargables) {
+
+    require_once dirname(__DIR__, 3) . '/includes/functions.php';
+
+    if (!isset($chss) || !($chss instanceof Login)) {
+        $chss = new Login();
+    }
+
+    // Validar sesión
+    if (!$chss->SessionCheck()) {
+        header('Location: /admin/includes/logout.php');
+        exit;
+    }
+
+    // Validar permiso del área de Comunicación
+    if (!$chss->CanAccessArea('COMUNICACION', 'puede_ver')) {
+        http_response_code(403);
+        exit('No tienes autorización para administrar los descargables de Comunicación.');
+    }
 }
 
 if (!isset($connect) || !($connect instanceof mysqli)) {
@@ -226,9 +260,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_descargable'])
     com_desc_redirect();
 }
 
-if (empty($_SESSION['csrf_comunicacion_descargables'])) {
-    $_SESSION['csrf_comunicacion_descargables'] = bin2hex(random_bytes(32));
-}
 
 $stmtDescargables = $connect->query(
     "SELECT * FROM comunicacion_descargables

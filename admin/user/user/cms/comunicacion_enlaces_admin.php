@@ -23,7 +23,7 @@
             <?php else: ?>
                 <form method="post" action="secciones.php?seccion=comunicacion#comunicacionEnlaces">
                     <input type="hidden" name="csrf_comunicacion_enlaces"
-                           value="<?= agenda_h($_SESSION['csrf_comunicacion_enlaces']) ?>">
+						value="<?= agenda_h($_SESSION['csrf_comunicacion_enlaces'] ?? '') ?>">
 
                     <div class="table-responsive">
                         <table class="table table-bordered table-hover align-middle">

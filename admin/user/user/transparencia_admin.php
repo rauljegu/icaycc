@@ -13,6 +13,14 @@ if (!isset($connect) || !($connect instanceof mysqli)) {
     </div>';
     return;
 }
+// Generar token CSRF para Transparencia
+if (empty($_SESSION['csrf_transparencia'])) {
+    $_SESSION['csrf_transparencia'] = bin2hex(random_bytes(32));
+}
+
+// Determinar acceso mediante permisos dinámicos
+$puedeEditarTransparencia = isset($chss) &&
+    $chss->CanAccessSection('quienes-somos');
 
 if (!function_exists('hTransparencia')) {
     function hTransparencia($valor): string
@@ -86,7 +94,11 @@ $estadoTransparencia = $_GET['transparencia'] ?? '';
                 name="accion_transparencia"
                 value="actualizar_introduccion"
             >
-
+			<input
+				type="hidden"
+				name="csrf_transparencia"
+				value="<?= hTransparencia($_SESSION['csrf_transparencia']) ?>"
+			>
             <div class="mb-3">
 
                 <label for="introduccion" class="form-label fw-semibold">
@@ -99,7 +111,7 @@ $estadoTransparencia = $_GET['transparencia'] ?? '';
 					name="introduccion"
 					rows="7"
 					required
-					<?= !isset($puedeEditarQuienesSomos) || !$puedeEditarQuienesSomos ? 'readonly' : '' ?>
+					<?= !$puedeEditarTransparencia ? 'readonly' : '' ?>
 				><?= hTransparencia($textoIntroduccion) ?></textarea>
 
                 <div class="form-text">
@@ -109,7 +121,7 @@ $estadoTransparencia = $_GET['transparencia'] ?? '';
 
             </div>
 
-            <?php if (isset($puedeEditarQuienesSomos) && $puedeEditarQuienesSomos): ?>
+            <?php if ($puedeEditarTransparencia): ?>
 
 				<button type="submit" class="btn btn-primary">
 					<i class="fa-solid fa-floppy-disk me-1"></i>

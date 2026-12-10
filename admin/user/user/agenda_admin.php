@@ -7,6 +7,37 @@
 if (session_status() === PHP_SESSION_NONE) {
     require_once dirname(__DIR__, 2) . '/includes/session_config.php';
 }
+// Identificar operaciones propias de Agenda
+$esPostAgenda = (
+    $_SERVER['REQUEST_METHOD'] === 'POST' &&
+    (
+        isset($_POST['guardar_evento']) ||
+        isset($_POST['actualizar_evento']) ||
+        isset($_POST['desactivar_evento'])
+    )
+);
+
+// Validar sesión y permisos para las operaciones de Agenda
+if ($esPostAgenda) {
+
+    require_once dirname(__DIR__, 2) . '/includes/functions.php';
+
+    if (!isset($chss) || !($chss instanceof Login)) {
+        $chss = new Login();
+    }
+
+    // Validar sesión
+    if (!$chss->SessionCheck()) {
+        header('Location: /admin/includes/logout.php');
+        exit;
+    }
+
+    // Agenda pertenece al área de Comunicación
+    if (!$chss->CanAccessArea('COMUNICACION', 'puede_ver')) {
+        http_response_code(403);
+        exit('No tienes autorización para administrar la Agenda.');
+    }
+}
 if (empty($_SESSION['csrf_agenda'])) {
     $_SESSION['csrf_agenda'] = bin2hex(random_bytes(32));
 }

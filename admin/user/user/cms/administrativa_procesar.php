@@ -1,11 +1,57 @@
 <?php
+
+// Identificar operaciones propias de Secretaría Administrativa
+$accion = $_POST['accion_administrativa'] ?? '';
+
+if (
+    $_SERVER['REQUEST_METHOD'] !== 'POST' ||
+    !in_array($accion, ['descripcion', 'imagen'], true)
+) {
+    return;
+}
+
+// Inicializar sesión
 if (session_status() === PHP_SESSION_NONE) {
     require_once dirname(__DIR__, 3) . '/includes/session_config.php';
 }
 
+// Cargar funciones de autenticación
+require_once dirname(__DIR__, 3) . '/includes/functions.php';
+
+// Recuperar instancia de Login
+if (!isset($chss) || !($chss instanceof Login)) {
+    $chss = new Login();
+}
+
+// Validar sesión
+if (!$chss->SessionCheck()) {
+    header('Location: /admin/includes/logout.php');
+    exit;
+}
+
+// Validar permisos de Secretaría Administrativa
+if (!$chss->CanAccessArea('SECRETARIA_ADMINISTRATIVA', 'puede_ver')) {
+    http_response_code(403);
+    exit('No tienes autorización para modificar Secretaría Administrativa.');
+}
+
+// Validar conexión
 if (!isset($connect) || !($connect instanceof mysqli)) {
     error_log('administrativa_procesar.php: conexión MySQLi no disponible.');
     return;
+}
+
+// Validar token CSRF
+if (
+    empty($_SESSION['csrf_administrativa']) ||
+    empty($_POST['csrf_administrativa']) ||
+    !hash_equals(
+        $_SESSION['csrf_administrativa'],
+        $_POST['csrf_administrativa']
+    )
+) {
+    http_response_code(403);
+    exit('Token CSRF inválido.');
 }
 
 $adminIdSecretaria = 2;
@@ -27,10 +73,7 @@ function administrativaRedirigir(string $estado): void
     exit;
 }
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' ||
-    !isset($_POST['accion_administrativa'])) {
-    return;
-}
+
 
 if (
     !isset($_POST['csrf_administrativa']) ||
@@ -39,7 +82,7 @@ if (
     administrativaRedirigir('csrf_error');
 }
 
-$accion = $_POST['accion_administrativa'];
+
 
 try {
     if ($accion === 'descripcion') {

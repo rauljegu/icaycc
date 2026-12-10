@@ -1,11 +1,42 @@
 <?php
 // Incluir desde secciones.php antes de cualquier salida HTML.
-// Requiere $connect (MySQLi), agenda_h() y una sesión activa.
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+// Requiere $connect (MySQLi) y agenda_h().
+
 if (session_status() === PHP_SESSION_NONE) {
     require_once dirname(__DIR__, 3) . '/includes/session_config.php';
+}
+
+// Generar token CSRF si todavía no existe
+if (empty($_SESSION['csrf_comunicacion_enlaces'])) {
+    $_SESSION['csrf_comunicacion_enlaces'] = bin2hex(random_bytes(32));
+}
+
+// Identificar operaciones propias de Enlaces de Comunicación
+$esPostComunicacionEnlaces = (
+    $_SERVER['REQUEST_METHOD'] === 'POST' &&
+    isset($_POST['guardar_enlaces_comunicacion'])
+);
+
+// Validar sesión y permisos para administrar los enlaces
+if ($esPostComunicacionEnlaces) {
+
+    require_once dirname(__DIR__, 3) . '/includes/functions.php';
+
+    if (!isset($chss) || !($chss instanceof Login)) {
+        $chss = new Login();
+    }
+
+    // Validar sesión
+    if (!$chss->SessionCheck()) {
+        header('Location: /admin/includes/logout.php');
+        exit;
+    }
+
+    // Validar permiso del área de Comunicación
+    if (!$chss->CanAccessArea('COMUNICACION', 'puede_ver')) {
+        http_response_code(403);
+        exit('No tienes autorización para administrar los enlaces de Comunicación.');
+    }
 }
 
 $comunicacionEnlacesMensaje = '';
@@ -13,12 +44,16 @@ $comunicacionEnlaces = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guardar_enlaces_comunicacion'])) {
     try {
-        if (
-            empty($_POST['csrf_comunicacion_enlaces']) ||
-            !hash_equals($_SESSION['csrf_comunicacion_enlaces'], (string)$_POST['csrf_comunicacion_enlaces'])
-        ) {
-            throw new RuntimeException('La solicitud expiró. Recarga la página.');
-        }
+       if (
+    empty($_POST['csrf_comunicacion_enlaces']) ||
+    empty($_SESSION['csrf_comunicacion_enlaces']) ||
+    !hash_equals(
+        $_SESSION['csrf_comunicacion_enlaces'],
+        (string)$_POST['csrf_comunicacion_enlaces']
+    )
+) {
+    throw new RuntimeException('La solicitud expiró. Recarga la página.');
+}
         if (!isset($connect) || !($connect instanceof mysqli)) {
             throw new RuntimeException('No hay conexión MySQLi disponible.');
         }

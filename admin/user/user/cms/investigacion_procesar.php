@@ -5,19 +5,41 @@
  * departamentos, grupos, laboratorios y unidades de apoyo.
  */
 
+// Identificar operaciones propias del módulo
+$accionesInvestigacion = ['agregar', 'editar', 'estado'];
+
+$accion = $_POST['accion_investigacion'] ?? '';
+
+if (
+    $_SERVER['REQUEST_METHOD'] !== 'POST' ||
+    !in_array($accion, $accionesInvestigacion, true)
+) {
+    return;
+}
+
+// Inicializar sesión
 if (session_status() === PHP_SESSION_NONE) {
     require_once dirname(__DIR__, 3) . '/includes/session_config.php';
 }
 
-// Este archivo solo procesa los formularios del módulo Investigación.
-$accionesInvestigacion = ['agregar', 'editar', 'estado'];
+// Cargar funciones de autenticación
+require_once dirname(__DIR__, 3) . '/includes/functions.php';
 
-if (
-    $_SERVER['REQUEST_METHOD'] !== 'POST' ||
-    !isset($_POST['accion_investigacion']) ||
-    !in_array($_POST['accion_investigacion'], $accionesInvestigacion, true)
-) {
-    return;
+// Recuperar instancia de Login
+if (!isset($chss) || !($chss instanceof Login)) {
+    $chss = new Login();
+}
+
+// Validar sesión
+if (!$chss->SessionCheck()) {
+    header('Location: /admin/includes/logout.php');
+    exit;
+}
+
+// Validar permisos del área Investigación
+if (!$chss->CanAccessArea('INVESTIGACION', 'puede_ver')) {
+    http_response_code(403);
+    exit('No tienes autorización para administrar Investigación.');
 }
 
 // Redirección con mensaje para la vista investigacion_admin.php.

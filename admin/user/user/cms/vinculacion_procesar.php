@@ -6,15 +6,37 @@
  * ==========================================
  */
 
-if (session_status() === PHP_SESSION_NONE) {
-    require_once dirname(__DIR__, 3) . '/includes/session_config.php';
-}
-
+// Identificar la operación propia del módulo
 if (
     $_SERVER['REQUEST_METHOD'] !== 'POST' ||
     ($_POST['accion_vinculacion'] ?? '') !== 'guardar_descripcion'
 ) {
     return;
+}
+
+// Inicializar sesión
+if (session_status() === PHP_SESSION_NONE) {
+    require_once dirname(__DIR__, 3) . '/includes/session_config.php';
+}
+
+// Cargar funciones de autenticación
+require_once dirname(__DIR__, 3) . '/includes/functions.php';
+
+// Recuperar instancia de Login
+if (!isset($chss) || !($chss instanceof Login)) {
+    $chss = new Login();
+}
+
+// Validar sesión
+if (!$chss->SessionCheck()) {
+    header('Location: /admin/includes/logout.php');
+    exit;
+}
+
+// Validar permisos del área Vinculación
+if (!$chss->CanAccessArea('VINCULACION', 'puede_ver')) {
+    http_response_code(403);
+    exit('No tienes autorización para modificar Vinculación.');
 }
 
 function vinculacionRedirigir(string $estado): never

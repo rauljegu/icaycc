@@ -12,20 +12,44 @@ if (!isset($connect) || !($connect instanceof mysqli)) {
     return;
 }
 
-// Procesar únicamente solicitudes POST
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    return;
-}
-// Verificar permiso de edición del grupo Quiénes somos
-if (!isset($puedeEditarQuienesSomos) || !$puedeEditarQuienesSomos) {
-    http_response_code(403);
-    exit('No tienes permiso para modificar estos contenidos.');
-}
-// Identificar la acción solicitada
+// Identificar operaciones propias del módulo Transparencia
 $accion = $_POST['accion_transparencia'] ?? '';
 
-if ($accion !== 'actualizar_introduccion') {
+if (
+    $_SERVER['REQUEST_METHOD'] !== 'POST' ||
+    $accion !== 'actualizar_introduccion'
+) {
     return;
+}
+
+// Validar sesión y permisos
+require_once dirname(__DIR__, 2) . '/includes/functions.php';
+
+if (!isset($chss) || !($chss instanceof Login)) {
+    $chss = new Login();
+}
+
+if (!$chss->SessionCheck()) {
+    header('Location: /admin/includes/logout.php');
+    exit;
+}
+
+// Validar autorización dinámica de Quiénes Somos
+if (!$chss->CanAccessSection('quienes-somos')) {
+    http_response_code(403);
+    exit('No tienes autorización para modificar estos contenidos.');
+}
+// Validar token CSRF
+$tokenSesion = $_SESSION['csrf_transparencia'] ?? '';
+$tokenFormulario = $_POST['csrf_transparencia'] ?? '';
+
+if (
+    empty($tokenSesion) ||
+    empty($tokenFormulario) ||
+    !hash_equals($tokenSesion, $tokenFormulario)
+) {
+    header('Location: secciones.php?seccion=quienes-somos&transparencia=error');
+    exit;
 }
 
 // Recuperar y validar el contenido

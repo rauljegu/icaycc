@@ -170,6 +170,33 @@ if (!function_exists('pub_subir_imagen')) {
 if (empty($_SESSION['csrf_publicaciones'])) {
     $_SESSION['csrf_publicaciones'] = bin2hex(random_bytes(32));
 }
+// Identificar operaciones propias de Publicaciones
+$esPostPublicaciones = (
+    $_SERVER['REQUEST_METHOD'] === 'POST' &&
+    isset($_POST['accion_publicacion'])
+);
+
+// Validar sesión y permisos para administrar Publicaciones
+if ($esPostPublicaciones) {
+
+    require_once dirname(__DIR__, 3) . '/includes/functions.php';
+
+    if (!isset($chss) || !($chss instanceof Login)) {
+        $chss = new Login();
+    }
+
+    // Validar sesión
+    if (!$chss->SessionCheck()) {
+        header('Location: /admin/includes/logout.php');
+        exit;
+    }
+
+    // Publicaciones pertenece al área de Comunicación
+    if (!$chss->CanAccessArea('COMUNICACION', 'puede_ver')) {
+        http_response_code(403);
+        exit('No tienes autorización para administrar las publicaciones.');
+    }
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_publicacion'])) {
     $token = (string)($_POST['csrf_publicaciones'] ?? '');

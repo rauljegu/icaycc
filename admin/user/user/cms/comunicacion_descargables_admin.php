@@ -53,7 +53,7 @@ unset($_SESSION['com_desc_flash']);
             <?php foreach ($registrosGrupo as $item): ?>
                 <form method="post" enctype="multipart/form-data" class="border rounded p-3 mb-3">
                     <input type="hidden" name="csrf_comunicacion_descargables"
-                           value="<?= com_desc_h($_SESSION['csrf_comunicacion_descargables']) ?>">
+                           value="<?= com_desc_h($_SESSION['csrf_comunicacion_descargables'] ?? '') ?>">
                     <input type="hidden" name="accion_descargable" value="guardar">
                     <input type="hidden" name="id_descargable" value="<?= (int)$item['id_descargable'] ?>">
                     <input type="hidden" name="archivo_actual" value="<?= com_desc_h($item['archivo']) ?>">
@@ -124,7 +124,7 @@ unset($_SESSION['com_desc_flash']);
                 <form method="post" class="mb-4"
                       onsubmit="return confirm('¿Eliminar este descargable? Esta acción no se puede deshacer.');">
                     <input type="hidden" name="csrf_comunicacion_descargables"
-                           value="<?= com_desc_h($_SESSION['csrf_comunicacion_descargables']) ?>">
+                           value="<?= com_desc_h($_SESSION['csrf_comunicacion_descargables'] ?? '') ?>">
                     <input type="hidden" name="accion_descargable" value="eliminar">
                     <input type="hidden" name="id_descargable" value="<?= (int)$item['id_descargable'] ?>">
                     <button type="submit" class="btn btn-outline-danger btn-sm">
@@ -139,7 +139,7 @@ unset($_SESSION['com_desc_flash']);
         <h3 class="h6">Agregar un descargable</h3>
         <form method="post" enctype="multipart/form-data" class="border rounded p-3">
             <input type="hidden" name="csrf_comunicacion_descargables"
-                   value="<?= com_desc_h($_SESSION['csrf_comunicacion_descargables']) ?>">
+                   value="<?= com_desc_h($_SESSION['csrf_comunicacion_descargables'] ?? '') ?>">
             <input type="hidden" name="accion_descargable" value="nuevo">
 
             <div class="row g-3">

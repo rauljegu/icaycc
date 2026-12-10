@@ -5,8 +5,58 @@
  * Requiere $connect (MySQLi).
  */
 
+// Inicializar sesión
 if (session_status() === PHP_SESSION_NONE) {
     require_once dirname(__DIR__, 3) . '/includes/session_config.php';
+}
+
+// Identificar las operaciones propias de Educación Continua
+$accionesEducacion = [
+    'guardar_informacion',
+    'guardar_servicio',
+    'estado_servicio',
+    'guardar_anio',
+    'estado_anio',
+    'guardar_acta',
+    'estado_acta',
+    'guardar_recurso',
+    'guardar_actividad'
+];
+
+// Determinar si existe un POST del módulo
+$esPostEducacion = (
+    $_SERVER['REQUEST_METHOD'] === 'POST' &&
+    isset($_POST['educacion_accion'])
+);
+
+// Ignorar POST de otros módulos y acciones desconocidas
+if (
+    $esPostEducacion &&
+    !in_array($_POST['educacion_accion'], $accionesEducacion, true)
+) {
+    return;
+}
+
+// Validar sesión y permisos únicamente para operaciones del módulo
+if ($esPostEducacion) {
+
+    require_once dirname(__DIR__, 3) . '/includes/functions.php';
+
+    if (!isset($chss) || !($chss instanceof Login)) {
+        $chss = new Login();
+    }
+
+    // Validar sesión
+    if (!$chss->SessionCheck()) {
+        header('Location: /admin/includes/logout.php');
+        exit;
+    }
+
+    // Validar permisos de Educación
+    if (!$chss->CanAccessArea('EDUCACION', 'puede_ver')) {
+        http_response_code(403);
+        exit('No tienes autorización para administrar Educación Continua.');
+    }
 }
 
 if (!isset($connect) || !($connect instanceof mysqli)) {

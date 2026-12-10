@@ -8,7 +8,33 @@
 if (session_status() === PHP_SESSION_NONE) {
     require_once dirname(__DIR__, 3) . '/includes/session_config.php';
 }
+// Identificar operaciones propias de Comunicación
+$esPostComunicacion = (
+    $_SERVER['REQUEST_METHOD'] === 'POST' &&
+    isset($_POST['guardar_descripcion_comunicacion'])
+);
 
+// Validar sesión y permisos para actualizar Comunicación
+if ($esPostComunicacion) {
+
+    require_once dirname(__DIR__, 3) . '/includes/functions.php';
+
+    if (!isset($chss) || !($chss instanceof Login)) {
+        $chss = new Login();
+    }
+
+    // Validar sesión
+    if (!$chss->SessionCheck()) {
+        header('Location: /admin/includes/logout.php');
+        exit;
+    }
+
+    // Comunicación pertenece al área COMUNICACION
+    if (!$chss->CanAccessArea('COMUNICACION', 'puede_ver')) {
+        http_response_code(403);
+        exit('No tienes autorización para modificar la Unidad de Comunicación.');
+    }
+}
 if (empty($_SESSION['csrf_comunicacion'])) {
     $_SESSION['csrf_comunicacion'] = bin2hex(random_bytes(32));
 }

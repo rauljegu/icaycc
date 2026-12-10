@@ -3,12 +3,6 @@
    PROCESADOR: INFORMACIÓN SECRETARÍA ACADÉMICA
    ========================================== */
 
-if (session_status() === PHP_SESSION_NONE) {
-    require_once dirname(__DIR__, 3) . '/includes/session_config.php';
-}
-
-require_once dirname(__DIR__, 3) . '/includes/functions.php';
-
 // Comprobar que exista una operación válida
 if (
     $_SERVER['REQUEST_METHOD'] !== 'POST' ||
@@ -17,6 +11,12 @@ if (
     return;
 }
 
+// Inicializar sesión y funciones únicamente para esta operación
+if (session_status() === PHP_SESSION_NONE) {
+    require_once dirname(__DIR__, 3) . '/includes/session_config.php';
+}
+
+require_once dirname(__DIR__, 3) . '/includes/functions.php';
 // Recuperar instancia de Login
 if (!isset($chss) || !($chss instanceof Login)) {
     $chss = new Login();
