@@ -19,6 +19,8 @@ if (empty($_SESSION['csrf_actualidad'])) {
 
 $actualidadBaseFisica = dirname(__DIR__, 3) . '/assets/img/actualidad/';
 $actualidadBaseRelativa = 'assets/img/actualidad/';
+$cartelBaseFisica = dirname(__DIR__, 3) . '/assets/archivos/actualidad/';
+$cartelBaseRelativa = 'assets/archivos/actualidad/';
 $actualidadError = null;
 $actualidadFlash = $_SESSION['mensaje_actualidad'] ?? null;
 unset($_SESSION['mensaje_actualidad']);
@@ -49,6 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guardar_actualidad'])
     }
 
     $imagenNuevaFisica = null;
+    $archivoCartelNuevoFisico = null;
 
     try {
         if (
@@ -94,23 +97,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guardar_actualidad'])
             }
         }
 
-        foreach ([$enlaceMas, $enlaceCartel] as $url) {
-            if ($url !== '') {
-                $partes = parse_url($url);
-                if (
-                    filter_var($url, FILTER_VALIDATE_URL) === false ||
-                    !isset($partes['scheme']) ||
-                    !in_array(strtolower($partes['scheme']), ['http', 'https'], true)
-                ) {
-                    throw new Exception('Los enlaces deben ser direcciones URL válidas que comiencen con http:// o https://.');
-                }
+        // Ver más admite URL externa o una ruta a un PHP interno.
+        if ($enlaceMas !== '') {
+            $esUrlExterna = filter_var($enlaceMas, FILTER_VALIDATE_URL) !== false
+                && in_array(strtolower((string)parse_url($enlaceMas, PHP_URL_SCHEME)), ['http', 'https'], true);
+
+            $rutaInterna = parse_url($enlaceMas, PHP_URL_PATH);
+            $esPhpInterno = is_string($rutaInterna)
+                && preg_match('/\\.php$/i', $rutaInterna)
+                && !str_starts_with($enlaceMas, '//')
+                && !preg_match('/[\\x00-\\x1F\\\\]/', $enlaceMas)
+                && !preg_match('~(^|/)\\.\\.?(/|$)~', $rutaInterna)
+                && parse_url($enlaceMas, PHP_URL_SCHEME) === null;
+
+            if (!$esUrlExterna && !$esPhpInterno) {
+                throw new Exception('El enlace Ver más debe ser una URL http/https o una ruta a un archivo PHP interno, por ejemplo: detalle.php?id=15.');
+            }
+        }
+
+        // El cartel puede ser una URL externa o un archivo. Si se carga archivo,
+        // éste tendrá prioridad sobre la URL.
+        if ($enlaceCartel !== '') {
+            $partesCartel = parse_url($enlaceCartel);
+            if (
+                filter_var($enlaceCartel, FILTER_VALIDATE_URL) === false ||
+                !isset($partesCartel['scheme']) ||
+                !in_array(strtolower($partesCartel['scheme']), ['http', 'https'], true)
+            ) {
+                throw new Exception('El enlace del cartel debe ser una URL completa http:// o https://.');
             }
         }
 
         $imagenAnterior = null;
+        $archivoCartelAnterior = null;
 
         if ($idActualidad > 0) {
-            $stmtAnterior = $connect->prepare('SELECT imagen FROM actualidad WHERE id_actualidad = ? LIMIT 1');
+            $stmtAnterior = $connect->prepare('SELECT imagen, archivo_cartel FROM actualidad WHERE id_actualidad = ? LIMIT 1');
             if (!$stmtAnterior) {
                 throw new Exception('No fue posible preparar la consulta de edición.');
             }
@@ -123,6 +145,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guardar_actualidad'])
                 throw new Exception('La publicación que intentas editar no existe.');
             }
             $imagenAnterior = $registroAnterior['imagen'];
+            $archivoCartelAnterior = $registroAnterior['archivo_cartel'] ?? null;
         }
 
         $archivo = $_FILES['imagen'] ?? null;
@@ -173,12 +196,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guardar_actualidad'])
             $rutaImagen = $imagenAnterior;
         }
 
+        // Resolver el destino del botón Enlace cartel.
+        $archivoCartel = $archivoCartelAnterior;
+        $archivoCartelSubido = $_FILES['archivo_cartel'] ?? null;
+        $hayArchivoCartel = $archivoCartelSubido && $archivoCartelSubido['error'] !== UPLOAD_ERR_NO_FILE;
+
+        if ($hayArchivoCartel) {
+            if ($archivoCartelSubido['error'] !== UPLOAD_ERR_OK) {
+                throw new Exception('Ocurrió un error durante la carga del cartel.');
+            }
+            if ($archivoCartelSubido['size'] > 20 * 1024 * 1024) {
+                throw new Exception('El cartel no debe superar los 20 MB.');
+            }
+            if (!is_uploaded_file($archivoCartelSubido['tmp_name'])) {
+                throw new Exception('El archivo del cartel no es una carga válida.');
+            }
+
+            $finfoCartel = new finfo(FILEINFO_MIME_TYPE);
+            $mimeCartel = $finfoCartel->file($archivoCartelSubido['tmp_name']);
+            $formatosCartel = [
+                'application/pdf' => 'pdf',
+                'image/jpeg' => 'jpg',
+                'image/png' => 'png',
+                'image/webp' => 'webp'
+            ];
+
+            if (!isset($formatosCartel[$mimeCartel])) {
+                throw new Exception('El cartel debe ser PDF, JPG, PNG o WebP.');
+            }
+            if (str_starts_with($mimeCartel, 'image/') && @getimagesize($archivoCartelSubido['tmp_name']) === false) {
+                throw new Exception('El archivo de imagen del cartel no es válido.');
+            }
+
+            if (!is_dir($cartelBaseFisica) || !is_writable($cartelBaseFisica)) {
+                throw new Exception('El directorio de carteles no existe o Apache no tiene permisos de escritura.');
+            }
+
+            $nombreCartel = bin2hex(random_bytes(16)) . '.' . $formatosCartel[$mimeCartel];
+            $archivoCartelNuevoFisico = $cartelBaseFisica . $nombreCartel;
+
+            if (!move_uploaded_file($archivoCartelSubido['tmp_name'], $archivoCartelNuevoFisico)) {
+                $archivoCartelNuevoFisico = null;
+                throw new Exception('No se pudo guardar el archivo del cartel en el servidor.');
+            }
+
+            $archivoCartel = $cartelBaseRelativa . $nombreCartel;
+            $enlaceCartel = ''; // El archivo reemplaza a la URL.
+        } elseif ($enlaceCartel !== '') {
+            // Si se escribió una URL nueva, reemplaza cualquier archivo anterior.
+            $archivoCartel = null;
+        }
+
         if ($idActualidad > 0) {
             $sql = "UPDATE actualidad
                     SET titulo = ?,
                         imagen = ?,
                         enlace_mas = NULLIF(?, ''),
                         enlace_cartel = NULLIF(?, ''),
+                        archivo_cartel = NULLIF(?, ''),
                         fecha_publicacion = ?,
                         fecha_despublicacion = NULLIF(?, ''),
                         orden = ?,
@@ -191,11 +266,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guardar_actualidad'])
             }
 
             $stmt->bind_param(
-                'ssssssiii',
+                'sssssssiii',
                 $titulo,
                 $rutaImagen,
                 $enlaceMas,
                 $enlaceCartel,
+                $archivoCartel,
                 $fechaPublicacion,
                 $fechaDespublicacion,
                 $orden,
@@ -205,9 +281,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guardar_actualidad'])
             $operacion = 'actualizada';
         } else {
             $sql = "INSERT INTO actualidad
-                    (titulo, imagen, enlace_mas, enlace_cartel,
+                    (titulo, imagen, enlace_mas, enlace_cartel, archivo_cartel,
                      fecha_publicacion, fecha_despublicacion, orden, activo)
-                    VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''),
+                    VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''),
                             ?, NULLIF(?, ''), ?, ?)";
 
             $stmt = $connect->prepare($sql);
@@ -216,11 +292,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guardar_actualidad'])
             }
 
             $stmt->bind_param(
-                'ssssssii',
+                'sssssssii',
                 $titulo,
                 $rutaImagen,
                 $enlaceMas,
                 $enlaceCartel,
+                $archivoCartel,
                 $fechaPublicacion,
                 $fechaDespublicacion,
                 $orden,
@@ -235,6 +312,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guardar_actualidad'])
             throw new Exception('No se pudo guardar la publicación: ' . $errorSql);
         }
         $stmt->close();
+
+        // Los archivos anteriores se eliminan sólo después de guardar la nueva ruta.
+        if (
+            $idActualidad > 0 &&
+            $archivoCartelAnterior &&
+            $archivoCartelAnterior !== $archivoCartel
+        ) {
+            $nombreCartelAnterior = basename($archivoCartelAnterior);
+            $rutaCartelAnterior = $cartelBaseFisica . $nombreCartelAnterior;
+            if (is_file($rutaCartelAnterior)) {
+                @unlink($rutaCartelAnterior);
+            }
+        }
 
         // La imagen anterior se elimina únicamente después de guardar la nueva ruta.
         if ($idActualidad > 0 && $hayArchivo && $imagenAnterior) {
@@ -257,6 +347,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['guardar_actualidad'])
     } catch (Throwable $e) {
         if ($imagenNuevaFisica && is_file($imagenNuevaFisica)) {
             @unlink($imagenNuevaFisica);
+        }
+        if ($archivoCartelNuevoFisico && is_file($archivoCartelNuevoFisico)) {
+            @unlink($archivoCartelNuevoFisico);
         }
         $actualidadError = $e->getMessage();
     }

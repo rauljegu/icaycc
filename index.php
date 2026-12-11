@@ -94,6 +94,7 @@ $sql = "
         imagen,
         enlace_mas,
         enlace_cartel,
+        archivo_cartel,
         fecha_publicacion,
         fecha_despublicacion
     FROM actualidad
@@ -180,6 +181,7 @@ $actualidad = $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
 
 										<?php if (
 											!empty($item['enlace_mas']) ||
+											!empty($item['archivo_cartel']) ||
 											!empty($item['enlace_cartel'])
 										): ?>
 
@@ -196,16 +198,23 @@ $actualidad = $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
 
 												<?php endif; ?>
 
-												<?php if (!empty($item['enlace_cartel'])): ?>
+												<?php
+                                                    // El archivo subido tiene prioridad sobre la URL.
+                                                    $destinoCartel = !empty($item['archivo_cartel'])
+                                                        ? BASE_URL . ltrim($item['archivo_cartel'], '/')
+                                                        : ($item['enlace_cartel'] ?? '');
+                                                ?>
 
-													<a href="<?= e($item['enlace_cartel']) ?>"
-													   class="btn btn-cartel"
-													   target="_blank"
-													   rel="noopener noreferrer">
-														Cartel
-													</a>
+                                                <?php if ($destinoCartel !== ''): ?>
 
-												<?php endif; ?>
+                                                    <a href="<?= e($destinoCartel) ?>"
+                                                       class="btn btn-cartel"
+                                                       target="_blank"
+                                                       rel="noopener noreferrer">
+                                                        Cartel
+                                                    </a>
+
+                                                <?php endif; ?>
 
 											</div>
 

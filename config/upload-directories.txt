@@ -10,3 +10,4 @@ ensenanza/img/servicios
 ensenanza/img/actividades
 comunicacion/descargables
 comunicacion/publicaciones
+assets/archivos/actualidad/

@@ -142,7 +142,7 @@
                         </div>
 
                         <div class="mb-3">
-                            <label for="enlaceCartel" class="form-label">Enlace Cartel</label>
+                            <label for="enlaceCartel" class="form-label">Enlace del cartel (URL opcional)</label>
                             <input
                                 type="url"
                                 name="enlace_cartel"
@@ -150,6 +150,36 @@
                                 class="form-control"
                                 placeholder="https://..."
                                 value="<?= htmlspecialchars($edicionActualidad['enlace_cartel'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                            <div class="form-text">
+                                Puedes indicar una URL o subir un archivo. Si subes un archivo, sustituirá la URL.
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="archivoCartel" class="form-label">O subir cartel (PDF o imagen)</label>
+
+                            <?php if ($edicionActualidad && !empty($edicionActualidad['archivo_cartel'])): ?>
+                                <div class="alert alert-info py-2">
+                                    <i class="fa-solid fa-paperclip me-2"></i>
+                                    Hay un archivo asociado:
+                                    <a href="../../../<?= htmlspecialchars($edicionActualidad['archivo_cartel'], ENT_QUOTES, 'UTF-8') ?>"
+                                       target="_blank" rel="noopener noreferrer">
+                                        Ver cartel actual
+                                    </a>
+                                    <div class="small mt-1">Si escribes una URL nueva, el archivo actual será sustituido.</div>
+                                </div>
+                            <?php endif; ?>
+
+                            <input
+                                type="file"
+                                name="archivo_cartel"
+                                id="archivoCartel"
+                                class="form-control"
+                                accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp">
+                            <div class="form-text">
+                                Formatos permitidos: PDF, JPG, PNG y WebP. Tamaño máximo: 20 MB.
+                                Si no seleccionas un archivo ni escribes una URL nueva, se conservará el destino actual.
+                            </div>
                         </div>
 
                         <hr>
@@ -189,7 +219,7 @@
                             </button>
 
                             <?php if ($edicionActualidad): ?>
-                                <a href="secciones.php#actualidad-admin" class="btn btn-secondary">
+                                <a href="secciones.php?seccion=comunicacion&pagina=<?= (int)$actualidadPagina ?>#actualidad-admin" class="btn btn-secondary">
                                     Cancelar edición
                                 </a>
                             <?php endif; ?>
@@ -302,7 +332,7 @@
                         <ul class="pagination pagination-sm mb-0">
                             <li class="page-item <?= $actualidadPagina <= 1 ? 'disabled' : '' ?>">
                                 <a class="page-link"
-                                   href="?pagina=<?= max(1, $actualidadPagina - 1) ?>#actualidad-admin"
+                                   href="?seccion=comunicacion&pagina=<?= max(1, $actualidadPagina - 1) ?>#actualidad-admin"
                                    aria-label="Anterior">
                                     <i class="fa-solid fa-chevron-left"></i>
                                 </a>
@@ -314,13 +344,13 @@
                             for ($i = $inicioPagActualidad; $i <= $finPagActualidad; $i++):
                             ?>
                                 <li class="page-item <?= $i === $actualidadPagina ? 'active' : '' ?>">
-                                    <a class="page-link" href="?pagina=<?= $i ?>#actualidad-admin"><?= $i ?></a>
+                                    <a class="page-link" href="?seccion=comunicacion&pagina=<?= $i ?>#actualidad-admin"><?= $i ?></a>
                                 </li>
                             <?php endfor; ?>
 
                             <li class="page-item <?= $actualidadPagina >= $totalPaginasActualidad ? 'disabled' : '' ?>">
                                 <a class="page-link"
-                                   href="?pagina=<?= min($totalPaginasActualidad, $actualidadPagina + 1) ?>#actualidad-admin"
+                                   href="?seccion=comunicacion&pagina=<?= min($totalPaginasActualidad, $actualidadPagina + 1) ?>#actualidad-admin"
                                    aria-label="Siguiente">
                                     <i class="fa-solid fa-chevron-right"></i>
                                 </a>
@@ -339,6 +369,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const preview = document.getElementById('previewActualidad');
     const fechaInicio = document.getElementById('fechaPublicacion');
     const fechaFin = document.getElementById('fechaDespublicacion');
+    const enlaceCartel = document.getElementById('enlaceCartel');
+    const archivoCartel = document.getElementById('archivoCartel');
 
     if (inputImagen && preview) {
         inputImagen.addEventListener('change', function () {
@@ -363,6 +395,20 @@ document.addEventListener('DOMContentLoaded', function () {
 
             preview.src = URL.createObjectURL(archivo);
             preview.style.display = 'inline-block';
+        });
+    }
+
+    if (enlaceCartel && archivoCartel) {
+        archivoCartel.addEventListener('change', function () {
+            if (this.files && this.files.length > 0) {
+                enlaceCartel.value = '';
+            }
+        });
+
+        enlaceCartel.addEventListener('input', function () {
+            if (this.value.trim() !== '') {
+                archivoCartel.value = '';
+            }
         });
     }
 
